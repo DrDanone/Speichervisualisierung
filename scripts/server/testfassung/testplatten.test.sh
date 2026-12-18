@@ -71,14 +71,14 @@ else
     ok "symbolische Verknüpfung auf den Ordner Filme"
 fi
 
-if [ "$(ls -i "$ziel/platte1/Filme/film-eins.mkv" | cut -d' ' -f1)" != "$(ls -i "$ziel/platte1/Filme/film-eins-zweiter-name.mkv" | cut -d' ' -f1)" ]; then
-    fehler "harte Verknüpfung (gleiche Dateinummer)" ""
+if [ -z "$(find "$ziel/platte1/Filme/film-eins.mkv" -samefile "$ziel/platte1/Filme/film-eins-zweiter-name.mkv")" ]; then
+    fehler "harte Verknüpfung (gleiche Datei unter zwei Namen)" ""
 else
-    ok "harte Verknüpfung (gleiche Dateinummer)"
+    ok "harte Verknüpfung (gleiche Datei unter zwei Namen)"
 fi
 
-if ! ls -ld "$ziel/platte1/Gesperrt" | grep -q '^d---------'; then
-    fehler "Ordner ohne Leserecht" "$(ls -ld "$ziel/platte1/Gesperrt")"
+if [ -z "$(find "$ziel/platte1" -maxdepth 1 -name Gesperrt -type d -perm 0)" ]; then
+    fehler "Ordner ohne Leserecht" ""
 else
     ok "Ordner ohne Leserecht"
 fi

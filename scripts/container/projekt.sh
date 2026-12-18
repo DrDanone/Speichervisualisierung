@@ -21,6 +21,8 @@ zusatz_pruefen() {
   # anderen Grund (zum Beispiel fehlendes Recht) oder gelingt es, endet sie
   # mit Fehler. Nur read_only schützt die Dateien auf dem Server, auf denen
   # der Container als derselbe Benutzer wie deren Besitzer läuft.
+  # container kommt aus pruefen.sh.
+  # shellcheck disable=SC2154
   if ! docker exec "$container" /speicher schreibprobe /platten/test; then
     fehlschlag "Der Container kann auf die eingebundene Platte /platten/test schreiben oder das Schreiben scheitert aus einem anderen Grund als „schreibgeschützt“."
   fi
