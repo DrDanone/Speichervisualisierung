@@ -40,7 +40,7 @@ Größen in Einheiten zu 1000 (wie ZimaOS und `df -B1`). Alle vier Zusatzplatten
 | SSD2 | `/media/SSD2` | `/platten/ssd2` | 512 GB | btrfs | `smb://192.168.178.47/SSD2` |
 | ZimaOS-HD (Systemplatte) | `/DATA` | `/platten/zimaos-hd` | 970 GB | ext4 | `smb://192.168.178.47/ZimaOS-HD` |
 
-Weitere Freigaben (`1-Eingang`, `2-Projekte`, `3-Bereiche`, `4-Archiv`, `Sonstiges` zeigen auf Unterordner von Laufwerk; `Time Machine Air` auf einen Unterordner von Speicher) sind nur Abkürzungen auf dieselben Platten. Der Finder-Knopf nimmt immer die Freigabe der ganzen Platte.
+Weitere Freigaben auf dem Server zeigen auf Unterordner dieser Platten und sind nur Abkürzungen auf dieselben Platten. Der Finder-Knopf nimmt immer die Freigabe der ganzen Platte.
 
 Speicherart: kein RAID (`/proc/mdstat` leer), kein ZFS, kein mergerfs. Die Anzeige ist deshalb **pro Einhängepunkt** und gleichzeitig pro Platte.
 
@@ -68,7 +68,7 @@ ZimaOS rechnet mit 1000er-Einheiten (TB, nicht TiB), und „verfügbar“ ist de
 | E2 | Wie kommt das Programm an die Festplatten? | Die Ordner der Festplatten werden dem Container **nur lesend** bereitgestellt (`:ro`). Welche Ordner genau, zeigt die Tabelle „Festplatten“ in Abschnitt 2 |
 | E3 | Wann wird gezählt? | Einmal pro Nacht von selbst, zusätzlich mit einem Knopf „Jetzt neu einlesen“. Die Anzeige nutzt immer den letzten fertigen Stand und zeigt, von wann er ist |
 | E4 | Wo liegen die Ergebnisse? | Im Datenordner des Programms (`/DATA/AppData/speichervisualisierung/daten`), auch der Verlauf für die Wochenansicht |
-| E5 | Wie geht es in den Finder? | Jeder Ordner bekommt einen Knopf „Im Finder öffnen“, der auf die Netzwerkfreigabe des Servers zeigt (`smb://…`). Der Mac öffnet den Ordner dann im Finder. Die Freigaben stehen in der Tabelle „Festplatten“. Probe am 18.12.2026: `smb://192.168.178.47/Laufwerk/2-Projekte/10-Lustige%20Bilder` öffnet im Finder genau diesen Unterordner (Leerzeichen als `%20`). Der Knopf zeigt auf die Freigabe der ganzen Platte plus Unterpfad |
+| E5 | Wie geht es in den Finder? | Jeder Ordner bekommt einen Knopf „Im Finder öffnen“, der auf die Netzwerkfreigabe des Servers zeigt (`smb://…`). Der Mac öffnet den Ordner dann im Finder. Die Freigaben stehen in der Tabelle „Festplatten“. Probe am 18.12.2026: eine Adresse mit Unterordner und `%20` für Leerzeichen öffnet im Finder genau diesen Unterordner. Der Knopf zeigt auf die Freigabe der ganzen Platte plus Unterpfad |
 | E6 | Anmeldung | Keine eigene Anmeldung, weil die Seite nur im Heimnetz und über Netbird erreichbar ist |
 | E7 | Board | Keine zusätzliche Automatik für das Verschieben von Hand. Claude setzt die Status-Labels, die Karten wandern dann von selbst |
 | E8 | Mehrere Festplatten | Die Startseite zeigt die Summe aller Platten und je Platte einen Balken. Ein Klick auf eine Platte öffnet ihre eigene Ringgrafik. Welche Platten es gibt, liest das Programm aus den bereitgestellten Ordnern; die Zuordnung steht in der Tabelle „Festplatten“. Es gibt keinen RAID-, ZFS- oder mergerfs-Verbund; jede Platte ist einzeln eingebunden und zählt für sich. Ein Eintrag der Tabelle ist eine Platte (ein Einhängepunkt auf einem eigenen Dateisystem) |
