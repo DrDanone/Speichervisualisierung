@@ -14,6 +14,13 @@ trap 'rm -rf "$arbeit"' EXIT
 
 fehlschlaege=0
 
+# Name, Kurzname und Port aus der Startbeschreibung des Projekts lesen, damit
+# die Tests in jedem Projekt ohne Anpassung laufen.
+APP_NAME="$(sed -n 's/^name:[[:space:]]*//p' "$quelle/docker-compose.yml" | head -n 1)"
+KURZNAME="${APP_NAME%-test}"
+TEST_PORT="$(sed -n 's/^[[:space:]]*published:[[:space:]]*"\{0,1\}\([0-9]*\)"\{0,1\}.*/\1/p' "$quelle/docker-compose.yml" | head -n 1)"
+export APP_NAME
+
 fehler() {
   echo "FEHLER: $1"
   echo "$2" | sed 's/^/   /'
@@ -25,7 +32,7 @@ mkdir "$arbeit/bin"
 cat > "$arbeit/bin/casaos-cli" <<'DATEI'
 #!/bin/sh
 echo "casaos-cli $*" >> "$PROTOKOLL"
-case "$*" in *"list apps"*) echo "${ERSATZ_APPS:-projekt-vorlage-test}" ;; esac
+case "$*" in *"list apps"*) echo "${ERSATZ_APPS:-$APP_NAME}" ;; esac
 DATEI
 # docker inspect meldet das Bild aus der Startbeschreibung, einen Start in der
 # Zukunft und „healthy“. ERSATZ_GESUND=nein: Der Container wird nie gesund.
@@ -94,8 +101,8 @@ done
 
 # Umstellen auf einen Pull Request; Name, Bild und Port kommen aus der Startbeschreibung.
 anlegen pr
-erwarte "Umstellen auf pr-12 klappt und nennt den Port der Testfassung" 0 "192.168.178.47:9100 zeigt jetzt pr-12" -- lauf pr pr-12
-grep -q '^    image: ghcr.io/drdanone/projekt-vorlage:pr-12$' "$arbeit/pr/docker-compose.yml" \
+erwarte "Umstellen auf pr-12 klappt und nennt den Port der Testfassung" 0 "192.168.178.47:$TEST_PORT zeigt jetzt pr-12" -- lauf pr pr-12
+grep -q "^    image: ghcr.io/drdanone/$KURZNAME:pr-12\$" "$arbeit/pr/docker-compose.yml" \
   || fehler "Startbeschreibung zeigt nicht auf pr-12" "$(grep image: "$arbeit/pr/docker-compose.yml")"
 [ "$(grep -c '^    image:' "$arbeit/pr/docker-compose.yml")" -eq 1 ] \
   || fehler "Startbeschreibung hat nicht genau eine Zeile image:" "$(grep image: "$arbeit/pr/docker-compose.yml")"
@@ -103,13 +110,13 @@ grep -q '^    image: ghcr.io/drdanone/projekt-vorlage:pr-12$' "$arbeit/pr/docker
   || fehler "alter Datenstand liegt nicht in daten.vorher" "$(ls -la "$arbeit/pr")"
 [ -d "$arbeit/pr/daten" ] && [ -z "$(ls -A "$arbeit/pr/daten")" ] \
   || fehler "daten ist nach dem Umstellen nicht leer" "$(ls -la "$arbeit/pr/daten" 2>&1)"
-grep -q "docker stop -t 30 projekt-vorlage-test" "$arbeit/pr.protokoll" \
+grep -q "docker stop -t 30 $APP_NAME" "$arbeit/pr.protokoll" \
   || fehler "Container wurde nicht angehalten" "$(cat "$arbeit/pr.protokoll")"
-grep -q "casaos-cli app-management apply projekt-vorlage-test -f $arbeit/pr/docker-compose.yml" "$arbeit/pr.protokoll" \
+grep -q "casaos-cli app-management apply $APP_NAME -f $arbeit/pr/docker-compose.yml" "$arbeit/pr.protokoll" \
   || fehler "ZimaOS wurde nicht mit der Startbeschreibung umgestellt" "$(cat "$arbeit/pr.protokoll")"
 
 # Der angehaltene Container wird entfernt, damit er mit dem frisch geholten Bild neu entsteht.
-grep -q "docker rm projekt-vorlage-test" "$arbeit/pr.protokoll" \
+grep -q "docker rm $APP_NAME" "$arbeit/pr.protokoll" \
   || fehler "alter Container wurde nicht entfernt" "$(cat "$arbeit/pr.protokoll")"
 if grep -q "app-management install" "$arbeit/pr.protokoll"; then
   fehler "bei bereits installierter App wurde neu installiert" "$(cat "$arbeit/pr.protokoll")"
@@ -123,7 +130,7 @@ grep -q "casaos-cli app-management install -f $arbeit/neu/docker-compose.yml" "$
 if grep -q "app-management apply" "$arbeit/neu.protokoll"; then
   fehler "bei fehlender App wurde apply aufgerufen" "$(cat "$arbeit/neu.protokoll")"
 fi
-grep -q '^    image: ghcr.io/drdanone/projekt-vorlage:pr-7$' "$arbeit/neu/docker-compose.yml" \
+grep -q "^    image: ghcr.io/drdanone/$KURZNAME:pr-7\$" "$arbeit/neu/docker-compose.yml" \
   || fehler "vor der Installation zeigt die Startbeschreibung nicht auf pr-7" "$(grep image: "$arbeit/neu/docker-compose.yml")"
 
 # Läuft der Container noch mit einem anderen Stand des Bildes, scheitert das Skript.
@@ -135,7 +142,7 @@ echo neu > "$arbeit/pr/daten/datei"
 cat > "$arbeit/pr/grundstand.sh" <<'DATEI'
 echo "Grundstand für $1 angelegt"
 DATEI
-erwarte "Umstellen auf eine Version legt den Grundstand an" 0 "Grundstand für projekt-vorlage-test angelegt" -- lauf pr v1.2.3
+erwarte "Umstellen auf eine Version legt den Grundstand an" 0 "Grundstand für $APP_NAME angelegt" -- lauf pr v1.2.3
 [ "$(cat "$arbeit/pr/daten.vorher/datei")" = neu ] \
   || fehler "daten.vorher enthält nicht den letzten Stand" "$(cat "$arbeit/pr/daten.vorher/datei")"
 
@@ -149,7 +156,7 @@ cat > "$arbeit/krank/grundstand.sh" <<'DATEI'
 : > "$TESTFASSUNG_ORDNER/grundstand-gelaufen"
 DATEI
 erwarte "nicht gesunder Container führt zum Abbruch" 1 "nach 24 Sekunden nicht gesund" -- lauf krank pr-5 ERSATZ_GESUND=nein TESTFASSUNG_WARTEN=12
-grep -q "app-management start projekt-vorlage-test" "$arbeit/krank.protokoll" \
+grep -q "app-management start $APP_NAME" "$arbeit/krank.protokoll" \
   || fehler "angehaltener Container wurde nicht ausdrücklich gestartet" "$(cat "$arbeit/krank.protokoll")"
 if [ -e "$arbeit/krank/grundstand-gelaufen" ]; then
   fehler "trotz Abbruch wurde der Grundstand angelegt" "$(ls -la "$arbeit/krank")"

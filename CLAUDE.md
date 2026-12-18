@@ -70,10 +70,10 @@ Füllt Claude bei „Projekt einrichten“. Programmiersprache, Testbefehl und d
 
 | Punkt | Angabe |
 |---|---|
-| Kurzname | |
-| Port echter Betrieb | |
-| Port Testfassung | |
-| Programmiersprache | |
-| Testbefehl | |
-| Seiten im Start-Test | |
-| Board | Nummer in `.github/board.json` |
+| Kurzname | `speichervisualisierung` |
+| Port echter Betrieb | 8101 (vorläufig, wird auf dem Server geprüft) |
+| Port Testfassung | 9101 (vorläufig, wird auf dem Server geprüft) |
+| Programmiersprache | Go |
+| Testbefehl | folgt mit dem ersten Programmcode (`go test ./...`) |
+| Seiten im Start-Test | `/` (bis das Programm steht) |
+| Board | 9 (`https://github.com/users/DrDanone/projects/9`), Nummer in `.github/board.json` |
