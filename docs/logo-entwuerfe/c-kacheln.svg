@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Logo-Entwurf C: Flächen unterschiedlicher Größe">
+  <rect width="128" height="128" rx="28" fill="#24323f"/>
+  <rect x="24" y="24" width="48" height="80" rx="6" fill="#5cc8a8"/>
+  <rect x="78" y="24" width="26" height="44" rx="6" fill="#f2a541"/>
+  <rect x="78" y="74" width="26" height="14" rx="4" fill="#6fa8dc"/>
+  <rect x="78" y="92" width="26" height="12" rx="4" fill="#ffffff" opacity="0.35"/>
+</svg>

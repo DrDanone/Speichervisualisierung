@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Logo-Entwurf A: Ringgrafik">
+  <rect width="128" height="128" rx="28" fill="#1f3b57"/>
+  <g fill="none" stroke-width="16" transform="rotate(-90 64 64)">
+    <circle cx="64" cy="64" r="34" stroke="#f2a541" stroke-dasharray="85 214" />
+    <circle cx="64" cy="64" r="34" stroke="#5cc8a8" stroke-dasharray="60 214" stroke-dashoffset="-87"/>
+    <circle cx="64" cy="64" r="34" stroke="#6fa8dc" stroke-dasharray="40 214" stroke-dashoffset="-149"/>
+    <circle cx="64" cy="64" r="34" stroke="#3a5a78" stroke-dasharray="23 214" stroke-dashoffset="-191"/>
+  </g>
+</svg>

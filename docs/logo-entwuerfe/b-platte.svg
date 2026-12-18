@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Logo-Entwurf B: Festplatte mit Füllstand">
+  <rect width="128" height="128" rx="28" fill="#2f5d8a"/>
+  <rect x="30" y="24" width="68" height="80" rx="10" fill="none" stroke="#ffffff" stroke-width="6"/>
+  <rect x="38" y="62" width="52" height="34" rx="4" fill="#f2a541"/>
+  <rect x="38" y="32" width="52" height="26" rx="4" fill="#ffffff" opacity="0.18"/>
+  <circle cx="84" cy="44" r="4" fill="#ffffff"/>
+</svg>
