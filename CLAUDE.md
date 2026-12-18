@@ -76,4 +76,4 @@ Füllt Claude bei „Projekt einrichten“. Programmiersprache, Testbefehl und d
 | Programmiersprache | Go |
 | Testbefehl | folgt mit dem ersten Programmcode (`go test ./...`) |
 | Seiten im Start-Test | `/` (bis das Programm steht) |
-| Board | Nummer in `.github/board.json` |
+| Board | 9 (`https://github.com/users/DrDanone/projects/9`), Nummer in `.github/board.json` |
