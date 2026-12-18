@@ -1,0 +1,35 @@
+# Monatliche Prüfung auf veraltete Bausteine (CONTRIBUTING.md, „Wartung und Pflege“).
+# GitHub legt für jede Aktualisierung einen Vorschlag als Pull Request an.
+# Nichts wird von selbst zusammengeführt; .github/workflows/wartung.yml macht
+# aus den Vorschlägen eine Karte im Backlog.
+#
+# Sobald die Programmiersprache eines Projekts feststeht, ergänzt Claude hier
+# einen Eintrag für deren Programmbibliotheken.
+version: 2
+
+updates:
+  # Grundbild des Containers (Dockerfile)
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: monthly
+      time: "05:00"
+      timezone: Europe/Berlin
+    commit-message:
+      prefix: "chore"
+    labels: []
+
+  # Bausteine der Automatik (.github/workflows/), gesammelt in einem Vorschlag
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+      time: "05:00"
+      timezone: Europe/Berlin
+    groups:
+      automatik:
+        patterns:
+          - "*"
+    commit-message:
+      prefix: "chore"
+    labels: []

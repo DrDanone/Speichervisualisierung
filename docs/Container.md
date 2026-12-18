@@ -1,0 +1,179 @@
+# Container: Bau, Prüfung, Ablage und Start
+
+Stand: 16.11.2026 · Karte #2 · Status: gebaut, geprüft und als Testfassung auf dem Server gestartet; die Punkte zu ZimaOS in Abschnitt 9 klärt Karte #5
+
+Der Standardfall eines Projekts ist ein Docker-Container auf dem Heimserver. Diese Datei beschreibt, was die Vorlage dafür mitbringt und was pro Projekt anzupassen ist. Der Weg auf den Server und die Abläufe dort stehen in `docs/Serverzugang.md`.
+
+## 1. Die Dateien
+
+| Datei | Wofür |
+|---|---|
+| `Dockerfile` | Bauanleitung für den Container. In der Vorlage ein winziges Beispielprogramm, das eine Seite und das Logo ausliefert |
+| `app/` | Das Beispielprogramm (eine Seite). Wird durch das eigentliche Programm ersetzt |
+| `logo.svg` | Logo-Platzhalter. Das eigentliche Logo entsteht im Abstimmungsgespräch und ersetzt die Datei |
+| `docker-compose.zimaos.yml` | Startbeschreibung für den echten Betrieb. Markus installiert sie in ZimaOS als eigene App; daraus entsteht die Kachel |
+| `docker-compose.test.yml` | Startbeschreibung für den Start-Test der automatischen Prüfung |
+| `scripts/server/testfassung/docker-compose.yml` | Startbeschreibung der Testfassung als feste App in ZimaOS, mit Kachel. Claude installiert sie einmal und stellt sie dann um (Abschnitt 7) |
+| `scripts/server/testfassung/umstellen.sh` | Stellt die Testfassung auf eine Fassung `pr-<Nummer>` um und setzt ihre Daten zurück; dazu `umstellen.test.sh` |
+| `.env.example` | Beispieldatei für Zugangsdaten, ohne Werte |
+| `.dockerignore` | Legt fest, was in den Container darf: nur `app/` und `logo.svg` |
+| `scripts/container/pruefen.sh` | Bau und Start-Test |
+| `scripts/container/projekt.sh` | Besonderheiten des Projekts für den Start-Test: geprüfte Seiten, eigene Prüfungen (Abschnitt 6) |
+| `scripts/container/namen-pruefen.sh` | Prüft, ob die Startbeschreibungen zum Repo passen |
+| `scripts/container/luecken-auswerten.sh` | Wertet die Suche nach Sicherheitslücken aus (Abschnitt 11) |
+| `scripts/container/neueste-version.sh` | Schlägt für die wöchentliche Sicherheitsprüfung die neueste Version nach (Abschnitt 11) |
+| `scripts/container/*.test.sh` | Tests der Skripte; laufen in der automatischen Prüfung mit |
+| `.github/workflows/pruefung.yml` | Automatische Prüfung bei jedem Pull Request, mit Bau, Start-Test und Suche nach Sicherheitslücken |
+| `.github/workflows/sicherheit.yml` | Wöchentliche Sicherheitsprüfung des Containers der neuesten Version (Abschnitt 11) |
+| `.github/workflows/ablage.yml` | Legt den geprüften Container in der GitHub-Ablage ab |
+| `.github/dependabot.yml`, `.github/workflows/wartung.yml` | Monatliche Meldung veralteter Bausteine |
+
+## 2. Was in jedem Projekt gleich bleibt
+
+Egal in welcher Programmiersprache das Programm geschrieben ist:
+
+- Das Programm hört **im Container auf Port 8080**. Welcher Port auf dem Server dazugehört, steht in den Startbeschreibungen.
+- Der Container läuft **ohne Administratorrechte**: als der Benutzer, dem der Datenordner auf dem Server gehört, ohne Sonderrechte.
+- Der Container **startet nach einem Neustart des Servers von selbst** wieder (`restart: unless-stopped`).
+- Der Container hat eine **Selbstprüfung** (`HEALTHCHECK` im `Dockerfile`), an der Docker erkennt, ob das Programm gesund ist.
+- Das Programm liefert sein **Logo unter `/logo.svg`** aus. Die Kachel in ZimaOS lädt es von dort, weil sie es aus einem privaten Repo nicht laden kann.
+- Daten liegen im Container unter **`/daten`**. Auf dem Server ist das der Unterordner `daten` im Datenordner des Projekts.
+- **Zugangsdaten** kommen nur über die Datei `.env` auf dem Server in den Container, nie über das Repo oder den Bau.
+- Der gebaute Container ist in der GitHub-Ablage **öffentlich abrufbar** (Abschnitt 4). Er enthält deshalb nur das Programm, nie Zugangsdaten oder echte Daten.
+- Beim Bauen spielt das `Dockerfile` die **Sicherheitsupdates des Grundsystems** ein (bei Debian `apt-get upgrade` vor dem Installieren weiterer Pakete). Die offiziellen Grundbilder werden oft erst Tage nach einem Sicherheitsupdate neu gebaut; ohne diesen Schritt bliebe eine gemeldete Lücke auch nach einem neuen Bau im Container (Abschnitt 11). Hat das Grundbild keine Paketverwaltung, wie das Beispielprogramm der Vorlage, entfällt der Schritt.
+- Im fertigen Container steckt **nur, was das Programm zur Laufzeit braucht**. Werkzeuge zum Bauen und Installieren (zum Beispiel Paketverwaltungen der Programmiersprache) bleiben draußen oder werden am Ende entfernt. Was nicht drin ist, kann keine Sicherheitslücke haben.
+
+## 3. Namen und Ports
+
+Ein Projekt hat genau einen Kurznamen in Kleinbuchstaben. Daraus ergibt sich alles andere:
+
+| Was | Echter Betrieb | Testfassung |
+|---|---|---|
+| Repo | `DrDanone/<kurzname>` | – |
+| Bild in der GitHub-Ablage | `ghcr.io/drdanone/<kurzname>:vX.Y.Z` | `ghcr.io/drdanone/<kurzname>:pr-<Nummer>` |
+| Container | `<kurzname>` | `<kurzname>-test` |
+| Datenordner auf dem Server | `/DATA/AppData/<kurzname>` | `/DATA/AppData/<kurzname>-test` |
+| Port auf dem Server | der nächste freie ab 8100 | derselbe plus 1000 |
+| Erreichbar unter | `http://192.168.178.47:<Port>`, auf Wunsch zusätzlich `<kurzname>.scheycloud.org` | nur `http://192.168.178.47:<Port>` |
+
+Die Vorlage selbst trägt den Kurznamen `projekt-vorlage` mit den Ports 8100 und 9100. Die automatische Prüfung bricht ab, wenn die Namen in den Startbeschreibungen nicht zum Repo passen. So kann ein neues Projekt nicht versehentlich Container, Datenordner oder Bild eines anderen verwenden.
+
+## 4. Fassungen in der GitHub-Ablage
+
+| Anlass | Fassung | Wofür |
+|---|---|---|
+| Jeder Pull Request, bei jedem neuen Stand | `pr-<Nummer>` | Testfassung |
+| Jede Version (Tag `vX.Y.Z`) | `vX.Y.Z` | Echter Betrieb |
+
+- Abgelegt wird nur ein Bild, das den Start-Test bestanden hat.
+- Eine Fassung `latest` gibt es nicht. Im echten Betrieb steht immer eine feste Version; so ändert sich das Programm nur, wenn Markus eine neue einträgt, und die Vorversion bleibt als Rückweg auf dem Server.
+- Die Versionsnummer in `docker-compose.zimaos.yml` gilt für die erste Installation (`v0.1.0`). Spätere Versionen trägt Markus in den Einstellungen der App in ZimaOS ein; die Datei im Repo muss dafür nicht geändert werden. Wird die App einmal neu installiert, vorher die aktuelle Version eintragen.
+- **Einmal pro Projekt:** Nach dem ersten Pull Request stellt Markus das Paket auf GitHub auf „öffentlich“ (auf der Seite des Repos rechts unter „Packages“ das Paket öffnen, „Package settings“, „Change visibility“). Vorher kann der Server das Bild nicht holen.
+
+## 5. Bei „Projekt einrichten“ anzupassen
+
+Claude ersetzt den Kurznamen der Vorlage und trägt die Werte des Projekts ein:
+
+| Datei | Was |
+|---|---|
+| `docker-compose.zimaos.yml` | Kurzname (oben, Dienst, Bild, Container, Ordner, `main`), Port (`published`, `port_map`, Adresse des Logos), Titel und Beschreibung der Kachel, Benutzer |
+| `docker-compose.test.yml` | Kurzname (oben, Bild, Container, Kommentar), Port, Benutzer |
+| `scripts/server/testfassung/docker-compose.yml` | Kurzname (oben, Dienst, Bild, Container, Ordner, `main`), Port der Testfassung (`published`, `port_map`, Adresse des Logos), Titel der Kachel, Benutzer |
+| `scripts/server/testfassung/grundstand.sh` | Nur bei Bedarf neu anlegen: Beispieldaten oder ein Konto für die Testfassung (Abschnitt 7) |
+| `CLAUDE.md`, Abschnitt „Projektspezifisch“ | Kurzname, Ports, Programmiersprache, Testbefehl |
+
+Benutzer (`user:`) ist die Nummer des Benutzers, dem der Datenordner auf dem Server gehört. Das zeigt `ssh heimserver 'id'`.
+
+Ob alles zusammenpasst, prüft `sh scripts/container/namen-pruefen.sh DrDanone/<kurzname>`.
+
+## 6. Wenn die Programmiersprache feststeht
+
+- `Dockerfile` und `app/` durch das eigentliche Programm ersetzen. Die Punkte aus Abschnitt 2 bleiben.
+- `.dockerignore` um die Ordner des Programms erweitern. Die Datei erlaubt weiterhin nur ausdrücklich Genanntes.
+- `.github/dependabot.yml` um die Programmbibliotheken der Sprache ergänzen.
+- `.github/workflows/pruefung.yml` um Tests und Stilprüfung der Sprache ergänzen, `docs/Code-Richtlinien.md` um den sprachspezifischen Teil.
+- `scripts/container/projekt.sh` anpassen: In `PFADE` stehen die Seiten, die der Start-Test ohne Anmeldung abruft. Verlangt die Startseite eine Anmeldung, steht dort stattdessen zum Beispiel die Selbstprüfung oder die Anmeldeseite. Das Logo prüft der Start-Test immer. Was darüber hinaus zum Programm gehört (Datenbank im Datenordner, Erzeugen von Dateien, Anlegen eines Kontos), kommt als eigene Prüfung in die Funktion `zusatz_pruefen`. Jede eigene Prüfung steht in einem `if … fehlschlag "…"`, damit ein Fehler mit verständlicher Meldung endet. `pruefen.sh` selbst bleibt in jedem Projekt gleich.
+- Braucht das Programm Zugangsdaten, kommen ihre Namen ohne Werte in `.env.example`.
+
+## 7. Testfassung: einrichten und umstellen
+
+Jedes Projekt hat eine feste Testfassung: eine App in ZimaOS mit eigener Kachel, Container `<kurzname>-test`, Port der Testfassung. Sie wird einmal eingerichtet und dann für jede Abnahme auf die Fassung `pr-<Nummer>` des Pull Requests umgestellt. Abgeräumt wird sie nicht; bei „Version freigeben“ bleibt sie stehen und wartet auf die nächste Abnahme.
+
+Ort: Claude Code, über `ssh heimserver`. Die Fassung `pr-<Nummer>` liegt in der GitHub-Ablage, sobald die Automatik „Ablage“ am Pull Request grün ist.
+
+**Umstellen** (`CONTRIBUTING.md`, Schritt 6):
+
+```bash
+ssh heimserver 'sh /DATA/AppData/<kurzname>-test/umstellen.sh pr-<Nummer>'
+```
+
+Das Skript holt das Bild, hält den Container an und entfernt ihn (die Daten liegen außerhalb), legt die bisherigen Daten als `daten.vorher` ab (ein Stand davor wird gelöscht), stellt die App in ZimaOS mit `casaos-cli` auf die neue Fassung um (gibt es die App dort noch nicht, installiert es sie), wartet, bis sie gesund ist, und legt den Grundstand an. Es prüft dabei die Kennung des Bildes: Läuft der Container noch mit einem anderen Stand als dem eben geholten, bricht es ab und meldet das, statt „Fertig“ zu sagen. Das ist wichtig, weil `pr-<Nummer>` nach jedem Review-Durchgang überschrieben wird. Jede Fassung beginnt so mit frischen Daten und erbt nichts von einem anderen Zweig. Die `.env` bleibt unverändert. Erlaubt sind nur `pr-<Nummer>` und `vX.Y.Z`. Name, Bild und Port liest das Skript aus der Startbeschreibung neben sich; es braucht pro Projekt keine Anpassung. Danach die Adresse `http://192.168.178.47:<Port der Testfassung>` in den Pull Request schreiben. Unten auf der Seite oder in der Kachel sollte das Programm zeigen, welche Fassung läuft.
+
+**Grundstand:** Braucht das Programm zum Testen ein Konto oder Beispieldaten, bekommt das Projekt eine Datei `scripts/server/testfassung/grundstand.sh`. `umstellen.sh` ruft sie auf, sobald der Container gesund ist, mit dem Namen des Containers als Argument (zum Beispiel `docker exec -i "$1" …`). Scheitert sie, meldet das Skript einen Fehler. `grundstand.sh` gibt nie Passwörter oder andere Zugangsdaten aus, denn das Skript zeigt ihre Ausgabe vollständig an und Geheimnisse gehören in keine Protokollausgabe (`SECURITY.md`). Konten mit Passwort legt das Programm am besten selbst aus Angaben in der `.env` an, die Markus einmal einträgt. Ein zweiter Faktor oder ähnliche Hürden lassen sich in der Testfassung über die `.env` abschalten, nie im echten Betrieb. Nur Testdaten verwenden; echte Daten nur, wenn Markus das im Einzelfall wünscht.
+
+**Einrichten** (einmal, bei „Projekt einrichten“, `docs/Serverzugang.md`, Abschnitt 4):
+
+1. Ordner `/DATA/AppData/<kurzname>-test` mit Unterordner `daten` (Rechte 700) und `.env` aus `.env.example` (Rechte 600) anlegen.
+2. Die Dateien aus `scripts/server/testfassung/` außer `umstellen.test.sh` in den Ordner kopieren:
+
+```bash
+cd scripts/server/testfassung && scp docker-compose.yml umstellen.sh heimserver:/DATA/AppData/<kurzname>-test/
+```
+
+   Hat das Projekt eine `grundstand.sh`, kommt sie mit.
+
+3. Auf die Fassung des Pull Requests umstellen (siehe oben). Das braucht ein Bild in der GitHub-Ablage, also den ersten Pull Request und ein öffentliches Paket (Abschnitt 4). Beim ersten Mal ist die App in ZimaOS noch nicht da; `umstellen.sh` erkennt das und installiert sie mit der Fassung des Pull Requests (nicht mit der Fassung aus dem Repo, die es vielleicht noch nicht gibt).
+
+Ändern sich `umstellen.sh`, `grundstand.sh` oder die Startbeschreibung im Repo, kopiert Claude sie nach dem Zusammenführen wieder in den Ordner. Die Zeile `image:` in der Kopie auf dem Server schreibt `umstellen.sh` selbst; die Fassung in der Datei im Repo ist nur ein Platzhalter.
+
+## 8. Monatliche Meldung veralteter Bausteine
+
+- Am Monatsersten prüft GitHub, ob das Grundbild des Containers, die Bausteine der Automatik oder (sobald eingetragen) Programmbibliotheken veraltet sind, und legt für jede Aktualisierung einen Vorschlag als Pull Request an.
+- Am Tag darauf entsteht daraus eine Karte im Backlog mit dem Label `wartung`, die alle offenen Vorschläge auflistet. Gibt es die Karte schon, wird ihre Liste aktualisiert. Ist nichts veraltet, entsteht keine Karte.
+- Nichts aktualisiert sich von selbst. Die Karte läuft durch den normalen Ablauf (`CONTRIBUTING.md`, „Wartung und Pflege“).
+- Die Meldung lässt sich auch von Hand auslösen: in der Ansicht „Actions“ des Repos unter „Wartung“ mit „Run workflow“.
+
+## 9. Noch am Server zu bestätigen
+
+Aus dem Chat ist der Server nicht erreichbar. Diese Punkte prüft Claude in Claude Code und trägt das Ergebnis hier ein:
+
+| Frage | Annahme | Befund |
+|---|---|---|
+| Welche Nummern hat der Benutzer `markus` (für `user:`)? | `1000:1000` | Nicht richtig: `markus` hat Benutzernummer 999 und Gruppe 1000 (`samba`). In beiden Startbeschreibungen steht jetzt `999:1000`. Bestätigt am 16.11.2026 |
+| Nimmt ZimaOS `docker-compose.zimaos.yml` beim Installieren als eigene App an (Aufbau des Blocks `x-casaos`, Vergleich mit `/DATA/AppData/squash-app/docker-compose.zimaos.yml`)? | ja | Offen, wird in Karte #5 (Probeprojekt) geklärt: erst möglich, wenn Markus die Datei in ZimaOS installiert |
+| Kommt ZimaOS mit der Zugangsdaten-Datei unter festem Pfad (`env_file`) und mit `cap_drop` und `security_opt` zurecht? | ja | Ja: Die Testfassung des Squashplaners ist mit genau diesen Angaben und einem `x-casaos`-Block per `casaos-cli app-management install` als App installiert. Der Container läuft als `999:1000`, ohne Sonderrechte, mit allen Angaben aus der `.env`, und hat eine Kachel. Bestätigt am 18.11.2026 |
+| Zeigt die Kachel das Logo, wenn es als SVG vom Programm selbst kommt (`http://192.168.178.47:<Port>/logo.svg`)? | ja | Offen, wird in Karte #5 (Probeprojekt) geklärt: erst möglich, wenn Markus die Datei in ZimaOS installiert |
+| Holt der Server ein öffentliches Bild aus der GitHub-Ablage ohne Anmeldung und startet die Testfassung? | ja | Ja: Das Bild `pr-10` wurde ohne Anmeldung geholt, der Container meldet „healthy“, Seite und `/logo.svg` antworten auf Port 9100. Bestätigt am 16.11.2026 |
+
+## 10. Auf dem Mac prüfen
+
+Wer Docker auf dem Mac hat, kann Bau und Start-Test auch dort laufen lassen:
+
+```bash
+sh scripts/container/pruefen.sh
+```
+
+Nötig ist das nicht; die automatische Prüfung auf GitHub macht dasselbe bei jedem Pull Request.
+
+## 11. Suche nach Sicherheitslücken
+
+Das Werkzeug Trivy sucht im Container nach Bausteinen mit bekannten Sicherheitslücken, im Grundbild (zum Beispiel Debian) wie in den Programmbibliotheken.
+
+- **Bei jedem Pull Request:** Nach dem Start-Test durchsucht die Prüfung den eben gebauten Container. Hat er eine Lücke der Schwere „hoch“ oder „kritisch“, für die es schon eine behobene Fassung gibt, ist die Prüfung rot. Jeder Fund steht als Meldung an der Prüfung, mit dem Baustein und der Fassung, in der die Lücke behoben ist.
+- **Bei jeder Version:** Die Ablage (`.github/workflows/ablage.yml`) baut die Fassung `vX.Y.Z` neu und durchsucht sie vor dem Ablegen genauso. Bei einem Fund wird nichts abgelegt, und ZimaOS findet die neue Version nicht.
+- **Jede Woche:** Montags früh durchsucht `.github/workflows/sicherheit.yml` den Container der neuesten freigegebenen Version aus der GitHub-Ablage. So fällt auch eine Lücke auf, die erst bekannt wird, wenn die Version schon läuft. Ohne freigegebene Version gibt es nichts zu prüfen, und der Lauf bleibt grün. Lässt sich die neueste Version wegen einer Störung bei GitHub nicht nachschlagen, ist der Lauf rot: Er hat dann nichts geprüft. Die Prüfung lässt sich auch von Hand starten: in der Ansicht „Actions“ des Repos unter „Wöchentliche Sicherheitsprüfung“ mit „Run workflow“.
+- Lücken ohne behobene Fassung zählen nicht: Gegen sie lässt sich nichts tun, bis es eine gibt.
+- Die Auswertung macht `scripts/container/luecken-auswerten.sh`. Ein fehlendes oder unlesbares Ergebnis zählt als Fehler, nie als „kein Fund“.
+- Die Liste bekannter Lücken ändert sich täglich. Wird eine neue Lücke im Grundbild bekannt, kann deshalb plötzlich jeder offene Pull Request rot werden, auch eine reine Textänderung, bis eine neue Version die Lücke behebt (siehe unten). Das ist gewollt und folgt aus der Regel, keine Ausnahmen zu machen.
+
+**Benachrichtigung (einmal für alle Projekte):** GitHub → Settings → Notifications → System → Actions: „Only notify for failed workflows“ mit E-Mail einschalten. Sonst erscheint ein roter Lauf nur auf GitHub.
+
+**Bei einem Fund:**
+
+1. Markus legt eine Karte mit dem Label `bug` an oder gibt Claude den Hinweis. Die Zusammenfassung des Laufs listet jeden Fund mit der Fassung, in der er behoben ist.
+2. **Fund im Grundbild:** Ein neuer Bau genügt meist, weil dabei die Sicherheitsupdates des Grundbilds eingespielt werden (Abschnitt 2). Sonst das Grundbild im `Dockerfile` aktualisieren.
+3. **Fund in einer Programmbibliothek:** Die Karte aktualisiert die Bibliothek auf die behobene Fassung.
+4. Danach eine neue Version mit erhöhter letzter Zahl (`vX.Y.Z+1`, Eintrag im Änderungsprotokoll zum Beispiel „Sicherheitsupdates“).
+5. **Auf `main` liegen schon Änderungen, die noch nicht freigegeben werden sollen:** Die neue Version entsteht dann aus dem Stand der letzten Version in einem eigenen Zweig (`fix/…`), und ihr Tag steht auf diesem Zweig. Den Eintrag im Änderungsprotokoll danach auch nach `main` übernehmen.
+
+Ausnahmen für einzelne Funde sind nicht vorgesehen (`SECURITY.md`, „Fremder Code“).

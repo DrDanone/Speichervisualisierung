@@ -1,0 +1,42 @@
+# Board-Automatik: Die Karte eines Issues wandert in die Spalte, die zu seinem
+# Status-Label passt. Regeln: CONTRIBUTING.md, Abschnitt „Board-Automatik“.
+# Die Logik steht in .github/scripts/board.js, die Board-Nummer in .github/board.json.
+name: Board-Automatik
+
+on:
+  issues:
+    types: [opened, reopened, labeled, closed]
+
+# Grundsätzlich keine Rechte; der Auftrag bekommt nur, was er braucht.
+permissions: {}
+
+# Ereignisse zum selben Issue nacheinander abarbeiten, nicht gleichzeitig.
+concurrency:
+  group: board-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  karte-verschieben:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read # Skript und board.json lesen
+      issues: write # Status-Labels setzen und entfernen
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github
+
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          # Board-Schlüssel; Labels laufen über den eingebauten Schlüssel des
+          # Workflows, damit Label-Änderungen die Automatik nicht erneut auslösen.
+          PROJECT_TOKEN: ${{ secrets.PROJECT_TOKEN }}
+        with:
+          script: |
+            const fs = require('fs');
+            const run = require('./.github/scripts/board.js');
+            const config = JSON.parse(fs.readFileSync('.github/board.json', 'utf8'));
+            const projectClient = process.env.PROJECT_TOKEN ? getOctokit(process.env.PROJECT_TOKEN) : undefined;
+            await run({ github, projectClient, context, core, config });

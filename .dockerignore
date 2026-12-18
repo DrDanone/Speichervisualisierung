@@ -1,0 +1,5 @@
+# Der Container liegt öffentlich abrufbar in der GitHub-Ablage. Deshalb kommt
+# grundsätzlich nichts hinein, außer was hier ausdrücklich erlaubt ist.
+*
+!app/
+!logo.svg

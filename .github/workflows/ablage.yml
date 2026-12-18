@@ -1,0 +1,85 @@
+# Bau und Ablage: legt den gebauten Container in der GitHub-Ablage ab
+# (ghcr.io/<besitzer>/<kurzname>), und zwar
+#   - bei jedem Pull Request als Fassung pr-<Nummer> für die Testfassung,
+#   - bei jeder Version (Tag vX.Y.Z) als Fassung vX.Y.Z für den echten Betrieb.
+# Abgelegt wird nur ein Bild, das den Start-Test bestanden hat und keine
+# behebbare Sicherheitslücke der Schwere „hoch“ oder „kritisch“ enthält. Der Server
+# holt es von dort (docs/Container.md).
+name: Ablage
+
+on:
+  pull_request:
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+"
+
+# Grundsätzlich keine Rechte; der Auftrag bekommt nur, was er braucht.
+permissions: {}
+
+# Kommt für denselben Pull Request ein neuer Stand, zählt nur der neueste.
+concurrency:
+  group: ablage-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ablegen:
+    name: Container bauen, prüfen und ablegen
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write # Bild in der GitHub-Ablage ablegen
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Baut das Bild als Fassung „pruefung“ und macht den Start-Test.
+      - name: Bauen und Start-Test
+        run: sh scripts/container/pruefen.sh
+
+      # Jeder gebaute Container wird vor dem Ablegen auf bekannte
+      # Sicherheitslücken durchsucht (SECURITY.md, docs/Container.md,
+      # Abschnitt 11), auch die Fassung für den echten Betrieb. Bei einem
+      # Fund wird nichts abgelegt.
+      - name: Bild für die Suche nach Sicherheitslücken bestimmen
+        id: bild
+        run: echo "ref=ghcr.io/$(printf '%s' "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]'):pruefung" >> "$GITHUB_OUTPUT"
+
+      - name: Suche nach bekannten Sicherheitslücken (Trivy)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ steps.bild.outputs.ref }}
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          format: json
+          output: trivy.json
+          exit-code: "0"
+
+      - name: Ergebnis der Suche auswerten
+        env:
+          BILD: ${{ steps.bild.outputs.ref }}
+        run: sh scripts/container/luecken-auswerten.sh trivy.json "$BILD"
+
+      # Docker ist auf den GitHub-Rechnern vorinstalliert; es braucht keine
+      # zusätzlichen Bausteine. Alle Angaben kommen über die Umgebung, nicht
+      # als eingesetzter Text, damit niemand über Namen Befehle einschleusen kann.
+      - name: Ablegen
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -eu
+          bild="ghcr.io/$(printf '%s' "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]')"
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            fassung="$GITHUB_REF_NAME"
+          else
+            fassung="pr-$PR_NUMBER"
+          fi
+          printf '%s' "$GITHUB_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker tag "$bild:pruefung" "$bild:$fassung"
+          docker push "$bild:$fassung"
+          docker logout ghcr.io
+          {
+            echo "Abgelegt: \`$bild:$fassung\`"
+          } >> "$GITHUB_STEP_SUMMARY"

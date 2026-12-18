@@ -1,0 +1,129 @@
+# Automatische Prüfung: läuft bei jedem Pull Request und muss grün sein, bevor
+# eine Karte nach „Ready Pull Request“ darf (CONTRIBUTING.md, „Automatische Tests“).
+# Fest enthalten: Suche nach eingecheckten Geheimnissen, Bau des Containers,
+# Start-Test und Suche nach bekannten Sicherheitslücken im gebauten Container.
+# Pro Projekt kommen die Tests und die Stilprüfung der gewählten
+# Programmiersprache hinzu.
+name: Prüfung
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  geheimnisse:
+    name: Suche nach Geheimnissen
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read # Liste der Commits im Pull Request
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # ganze Geschichte, damit auch ältere Commits geprüft werden
+          persist-credentials: false
+
+      - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_VERSION: 8.30.1
+          # Keine Kommentare am Pull Request: Ein Fund steht im Ergebnis der
+          # Prüfung, und die Prüfung braucht so keine Schreibrechte.
+          GITLEAKS_ENABLE_COMMENTS: false
+
+  automatik:
+    name: Tests der Automatik
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Node ist auf den GitHub-Rechnern vorinstalliert; die Tests brauchen
+      # keine zusätzlichen Bausteine.
+      - run: node --test .github/scripts/board.test.js .github/scripts/wartung.test.js
+
+  server-skripte:
+    name: Tests der Server-Skripte
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # shellcheck ist auf den GitHub-Rechnern vorinstalliert; die Skripte
+      # müssen mit der Standard-Shell sh auskommen, weil der Server
+      # möglicherweise keine bash hat.
+      - run: shellcheck --shell=sh scripts/server/*.sh scripts/server/testfassung/*.sh
+
+      - run: sh scripts/server/claude-zugang.test.sh
+
+      - run: sh scripts/server/testfassung/umstellen.test.sh
+
+      # erkunden.sh liest nur und muss auf jedem Linux ohne Abbruch durchlaufen.
+      - run: sh scripts/server/erkunden.sh > /dev/null
+
+  container:
+    name: Bau des Containers und Start-Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Docker, curl, jq und shellcheck sind auf den GitHub-Rechnern vorinstalliert.
+      - run: shellcheck --shell=sh scripts/container/*.sh
+
+      - run: sh scripts/container/namen-pruefen.test.sh
+
+      # Stellt sicher, dass projekt.sh eingebunden wird und unpassende Namen
+      # den Start-Test abbrechen.
+      - run: sh scripts/container/pruefen.test.sh
+
+      - run: sh scripts/container/luecken-auswerten.test.sh
+
+      - run: sh scripts/container/neueste-version.test.sh
+
+      # Baut das Bild, startet es mit der Startbeschreibung der Testfassung
+      # und prüft: gesund, ohne Administratorrechte, Seiten und Logo
+      # erreichbar, dazu die eigenen Prüfungen aus scripts/container/projekt.sh.
+      - run: sh scripts/container/pruefen.sh
+
+      # Sucht im eben gebauten Bild nach bekannten Sicherheitslücken
+      # (docs/Container.md, Abschnitt 11). Der Name des Bilds folgt aus dem
+      # Repo; dass beide zusammenpassen, hat der Start-Test schon geprüft.
+      - name: Bild für die Suche nach Sicherheitslücken bestimmen
+        id: bild
+        run: echo "ref=ghcr.io/$(printf '%s' "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]'):pruefung" >> "$GITHUB_OUTPUT"
+
+      # Trivy schreibt nur das Ergebnis; ob die Prüfung rot wird, entscheidet
+      # der nächste Schritt.
+      - name: Suche nach bekannten Sicherheitslücken (Trivy)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ steps.bild.outputs.ref }}
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          format: json
+          output: trivy.json
+          exit-code: "0"
+
+      # Ab einer behebbaren Lücke der Schwere „hoch“ oder „kritisch“ ist die
+      # Prüfung rot. Jeder Fund steht als Meldung an der Prüfung.
+      - name: Ergebnis der Suche auswerten
+        env:
+          BILD: ${{ steps.bild.outputs.ref }}
+        run: sh scripts/container/luecken-auswerten.sh trivy.json "$BILD"

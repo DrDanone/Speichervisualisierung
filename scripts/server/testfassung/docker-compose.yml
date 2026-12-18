@@ -1,0 +1,63 @@
+# Testfassung als App in ZimaOS, mit Kachel (docs/Container.md, Abschnitt 7).
+#
+# Eine feste App für alle Abnahmen: Claude installiert sie einmal bei
+# „Projekt einrichten“ und stellt sie für jede Abnahme mit umstellen.sh auf
+# die Fassung pr-<Nummer> um. Das Skript ändert dabei die Zeile „image:“ in
+# der Kopie auf dem Server; die Fassung hier ist nur ein Platzhalter.
+# Beim ersten Mal installiert umstellen.sh die App mit der Fassung des
+# Pull Requests; die Fassung hier muss nicht in der GitHub-Ablage existieren.
+#
+# „projekt-vorlage“ ist der Kurzname der Vorlage. In einem neuen Projekt
+# ersetzt Claude ihn bei „Projekt einrichten“ durch den Kurznamen des
+# Projekts und trägt den Port der Testfassung ein (docs/Container.md,
+# Abschnitt 5). docker-compose.test.yml ist nur für den Start-Test der
+# automatischen Prüfung.
+name: projekt-vorlage-test
+
+services:
+  projekt-vorlage-test:
+    image: ghcr.io/drdanone/projekt-vorlage:v0.1.0
+    container_name: projekt-vorlage-test
+    # Startet nach einem Neustart des Servers von selbst wieder.
+    restart: unless-stopped
+    # Ohne Administratorrechte, wie im echten Betrieb (docs/Container.md, Abschnitt 2).
+    user: "999:1000"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    ports:
+      # published: Port auf dem Server, target: Port im Container (immer 8080)
+      - target: 8080
+        published: "9100"
+        protocol: tcp
+    # Zugangsdaten und Einstellungen; die Datei liegt nur auf dem Server und
+    # bleibt beim Umstellen erhalten.
+    env_file:
+      - /DATA/AppData/projekt-vorlage-test/.env
+    volumes:
+      - type: bind
+        source: /DATA/AppData/projekt-vorlage-test/daten
+        target: /daten
+
+# Angaben für die Kachel in der ZimaOS-Übersicht.
+x-casaos:
+  architectures:
+    - amd64
+  main: projekt-vorlage-test
+  author: Markus
+  category: Eigene Programme
+  title:
+    en_us: Projekt-Vorlage Testfassung
+    de_de: Projekt-Vorlage Testfassung
+  tagline:
+    en_us: Testfassung zur Abnahme von Pull Requests
+    de_de: Testfassung zur Abnahme von Pull Requests
+  description:
+    en_us: Zeigt den Stand des Pull Requests, der gerade abgenommen wird. Nur Testdaten.
+    de_de: Zeigt den Stand des Pull Requests, der gerade abgenommen wird. Nur Testdaten.
+  # Das Programm liefert sein Logo selbst aus (docs/Container.md, Abschnitt 2).
+  icon: http://192.168.178.47:9100/logo.svg
+  scheme: http
+  port_map: "9100"
+  index: /

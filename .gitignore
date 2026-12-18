@@ -1,0 +1,31 @@
+# Zugangsdaten und Einstellungen mit Werten gehören nie ins Repo (SECURITY.md).
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+id_rsa*
+id_ed25519*
+
+# Daten der Programme liegen auf dem Server, nicht im Repo.
+/data/
+/daten/
+
+# Protokolle und Zwischenstände
+*.log
+tmp/
+.cache/
+
+# Bausteine und Bauergebnisse, die bei Bedarf neu entstehen
+node_modules/
+__pycache__/
+*.pyc
+.venv/
+dist/
+build/
+
+# Systemdateien
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

@@ -1,0 +1,30 @@
+# Änderungsprotokoll
+
+Hier steht pro Version, was neu ist, was behoben wurde und was sich geändert hat. Eine Version wird erst eingetragen, wenn Markus sie getestet und freigegeben hat.
+
+## Noch nicht freigegeben
+
+### Neu
+
+- Jedes Projekt legt in `scripts/container/projekt.sh` fest, welche Seiten der Start-Test abruft und was er zusätzlich prüft. So passt der Start-Test auch zu Programmen, deren Startseite eine Anmeldung verlangt.
+- Die automatische Prüfung sucht im gebauten Container nach bekannten Sicherheitslücken und ist ab einer behebbaren Lücke der Schwere „hoch“ oder „kritisch“ rot.
+- Wöchentliche Sicherheitsprüfung: GitHub prüft jeden Montag den Container der neuesten Version erneut und meldet neue Lücken. Kann GitHub die neueste Version wegen einer Störung nicht nachschlagen, ist der Lauf rot statt grün.
+- Auch die Fassung für den echten Betrieb wird vor dem Ablegen auf Sicherheitslücken durchsucht; bei einem Fund wird sie nicht abgelegt.
+- Bricht eine eigene Prüfung des Projekts im Start-Test ohne Meldung ab, sagt der Start-Test das und zeigt das Protokoll des Containers.
+- Zwei Regeln für jeden Container (`docs/Container.md`, Abschnitt 2): Beim Bauen werden die Sicherheitsupdates des Grundsystems eingespielt, und im fertigen Container steckt nur, was das Programm zur Laufzeit braucht.
+
+### Geändert
+
+- Die Testfassung ist eine feste App in ZimaOS mit eigener Kachel. Claude stellt sie für jede Abnahme mit `scripts/server/testfassung/umstellen.sh` auf den Pull Request um; Konto und Beispieldaten legt ein optionaler Grundstand an. Sie wird bei „Version freigeben“ nicht mehr abgeräumt (`docs/Container.md`, Abschnitt 7). Erprobt im Squashplaner. Beim ersten Mal in einem neuen Projekt installiert `umstellen.sh` die App selbst, und es meldet nicht mehr „Fertig“, wenn noch ein älterer Stand des Pull Requests läuft.
+
+## v0.1.0 – 16.11.2026
+
+### Neu
+
+- Grundgerüst der Vorlage: Arbeitsweise (`CONTRIBUTING.md`), Sicherheitsregeln (`SECURITY.md`), Hinweise für Claude (`CLAUDE.md`), Code-Richtlinien, Gerüst für die Spezifikation und Text für die Projektanweisungen.
+- Board-Automatik: Karten wandern je nach Status-Label von selbst in die passende Spalte.
+- Automatische Prüfung bei jedem Pull Request: Suche nach eingecheckten Passwörtern und Schlüsseln, Tests der Board-Automatik.
+- Docker-Standardfall (`docs/Container.md`): Bauanleitung mit einem winzigen Beispielprogramm, Startbeschreibungen für den echten Betrieb als ZimaOS-App mit Kachel und für die Testfassung, Beispieldatei für Zugangsdaten, Logo-Platzhalter. Der Container läuft ohne Administratorrechte, prüft sich selbst und startet nach einem Neustart des Servers von selbst wieder.
+- Die automatische Prüfung baut den Container und startet ihn zur Probe. Der geprüfte Container landet bei jedem Pull Request und jeder Version in der GitHub-Ablage.
+- Monatliche Meldung veralteter Bausteine: GitHub schlägt Aktualisierungen vor, daraus entsteht eine Karte im Backlog. Nichts aktualisiert sich von selbst.
+- Serverzugang (`docs/Serverzugang.md`): Weg auf den Server aus Claude Code, eigener Schlüssel für Claude mit Sperrmöglichkeit, Abläufe „Projekt einrichten“ (Teil Server) und „Version freigeben“. Dazu Skripte in `scripts/server/` zum Erkunden des Servers, zum Einrichten und Sperren des Zugangs und für den Probe-Container; die Prüfung testet sie mit.

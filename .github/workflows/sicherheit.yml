@@ -1,0 +1,73 @@
+# Wöchentliche Sicherheitsprüfung des echten Betriebs (docs/Container.md,
+# Abschnitt 11).
+#
+# Die automatische Prüfung sieht nur neu gebaute Container. Wird länger keine
+# Version freigegeben, blieben neue, behebbare Sicherheitslücken in der
+# laufenden Version sonst unbemerkt. Geprüft wird deshalb jede Woche der
+# Container der neuesten freigegebenen Version aus der GitHub-Ablage. Gibt es
+# einen Fund, ist der Lauf rot, und GitHub benachrichtigt Markus. Nichts
+# aktualisiert sich von selbst.
+name: Wöchentliche Sicherheitsprüfung
+
+on:
+  schedule:
+    - cron: "41 4 * * 1" # montags, früh am Morgen
+  workflow_dispatch: # zusätzlich von Hand auslösbar
+
+# Grundsätzlich keine Rechte; der Auftrag bekommt nur, was er braucht.
+permissions: {}
+
+concurrency:
+  group: sicherheit
+  cancel-in-progress: false
+
+jobs:
+  pruefen:
+    name: Container der neuesten Version prüfen
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read # neueste Version nachschlagen, Skript auschecken
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Das Paket ist öffentlich abrufbar; eine Anmeldung ist nicht nötig.
+      # Ohne freigegebene Version gibt es noch nichts zu prüfen. Jeder andere
+      # Fehler beim Nachschlagen macht den Lauf rot, damit eine Störung nicht
+      # als „nichts gefunden“ durchgeht (scripts/container/neueste-version.sh).
+      - name: Container der neuesten Version holen
+        id: bild
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -eu
+          version=$(sh scripts/container/neueste-version.sh "$GITHUB_REPOSITORY")
+          if [ -z "$version" ]; then
+            echo "Noch keine freigegebene Version, nichts zu prüfen." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          ref="ghcr.io/$(printf '%s' "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]'):$version"
+          if ! docker pull --quiet "$ref" >/dev/null 2>&1; then
+            echo "::error title=Container nicht abrufbar::Zur neuesten Version $version liegt kein Container in der GitHub-Ablage ($ref)."
+            exit 1
+          fi
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+
+      - name: Suche nach bekannten Sicherheitslücken (Trivy)
+        if: steps.bild.outputs.ref != ''
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ steps.bild.outputs.ref }}
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          format: json
+          output: trivy.json
+          exit-code: "0"
+
+      - name: Ergebnis der Suche auswerten
+        if: steps.bild.outputs.ref != ''
+        env:
+          BILD: ${{ steps.bild.outputs.ref }}
+        run: sh scripts/container/luecken-auswerten.sh trivy.json "$BILD"

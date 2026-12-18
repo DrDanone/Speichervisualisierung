@@ -1,0 +1,40 @@
+# Monatliche Meldung veralteter Bausteine (CONTRIBUTING.md, „Wartung und Pflege“).
+# GitHub prüft am Monatsersten, was veraltet ist (.github/dependabot.yml), und
+# legt Vorschläge als Pull Requests an. Am Tag darauf macht diese Automatik
+# daraus eine Karte im Backlog. Nichts aktualisiert sich von selbst.
+# Die Logik steht in .github/scripts/wartung.js.
+name: Wartung
+
+on:
+  schedule:
+    - cron: "17 6 2 * *" # am 2. jedes Monats, morgens
+  workflow_dispatch: # zusätzlich von Hand auslösbar
+
+# Grundsätzlich keine Rechte; der Auftrag bekommt nur, was er braucht.
+permissions: {}
+
+jobs:
+  melden:
+    name: Veraltete Bausteine melden
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read # Skript lesen
+      pull-requests: read # offene Vorschläge auflisten
+      issues: write # Wartungskarte anlegen und aktualisieren
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github
+
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          # Board-Schlüssel: Nur ein damit angelegtes Issue löst die
+          # Board-Automatik aus und landet von selbst als Karte im Backlog.
+          PROJECT_TOKEN: ${{ secrets.PROJECT_TOKEN }}
+        with:
+          script: |
+            const run = require('./.github/scripts/wartung.js');
+            const issueClient = process.env.PROJECT_TOKEN ? getOctokit(process.env.PROJECT_TOKEN) : undefined;
+            await run({ github, issueClient, context, core });

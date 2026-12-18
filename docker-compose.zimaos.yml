@@ -1,0 +1,63 @@
+# Startbeschreibung für den echten Betrieb als App in ZimaOS (docs/Container.md).
+#
+# Markus installiert diese Datei in ZimaOS als eigene App; daraus entsteht die
+# Kachel in der Übersicht. Eine neue Version trägt er in den Einstellungen der
+# App selbst ein (docs/Serverzugang.md, „Version freigeben“).
+#
+# „projekt-vorlage“ ist der Kurzname der Vorlage. In einem neuen Projekt
+# ersetzt Claude ihn bei „Projekt einrichten“ durch den Kurznamen des
+# Projekts und trägt Port, Titel und Beschreibung ein.
+name: projekt-vorlage
+
+services:
+  projekt-vorlage:
+    # Immer eine feste Version, nie „latest“: So ändert sich das Programm
+    # nur, wenn Markus eine neue Version einträgt, und die Vorversion bleibt
+    # als Rückweg auf dem Server.
+    image: ghcr.io/drdanone/projekt-vorlage:v0.1.0
+    container_name: projekt-vorlage
+    # Startet nach einem Neustart des Servers von selbst wieder.
+    restart: unless-stopped
+    # Ohne Administratorrechte: als der Benutzer, dem der Datenordner gehört,
+    # ohne Sonderrechte und ohne die Möglichkeit, sich welche zu verschaffen.
+    user: "999:1000"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    ports:
+      # published: Port auf dem Server, target: Port im Container (immer 8080)
+      - target: 8080
+        published: "8100"
+        protocol: tcp
+    # Zugangsdaten und Einstellungen; die Datei liegt nur auf dem Server.
+    env_file:
+      - /DATA/AppData/projekt-vorlage/.env
+    volumes:
+      - type: bind
+        source: /DATA/AppData/projekt-vorlage/daten
+        target: /daten
+
+# Angaben für die Kachel in der ZimaOS-Übersicht.
+x-casaos:
+  architectures:
+    - amd64
+  main: projekt-vorlage
+  author: Markus
+  category: Eigene Programme
+  title:
+    en_us: Projektvorlage
+    de_de: Projektvorlage
+  tagline:
+    en_us: Beispielprogramm der Vorlage
+    de_de: Beispielprogramm der Vorlage
+  description:
+    en_us: Beispielprogramm der Vorlage. Zeigt nur, dass Bau, Start und Ablage funktionieren.
+    de_de: Beispielprogramm der Vorlage. Zeigt nur, dass Bau, Start und Ablage funktionieren.
+  # Das Programm liefert sein Logo selbst aus; aus einem privaten Repo kann
+  # ZimaOS es nicht laden.
+  icon: http://192.168.178.47:8100/logo.svg
+  # Die Kachel öffnet http://<Serveradresse>:8100/
+  scheme: http
+  port_map: "8100"
+  index: /
