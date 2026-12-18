@@ -71,8 +71,8 @@ Füllt Claude bei „Projekt einrichten“. Programmiersprache, Testbefehl und d
 | Punkt | Angabe |
 |---|---|
 | Kurzname | `speichervisualisierung` |
-| Port echter Betrieb | 8101 (vorläufig, wird auf dem Server geprüft) |
-| Port Testfassung | 9101 (vorläufig, wird auf dem Server geprüft) |
+| Port echter Betrieb | 8101 (am 18.12.2026 als frei geprüft) |
+| Port Testfassung | 9101 (am 18.12.2026 als frei geprüft) |
 | Programmiersprache | Go |
 | Testbefehl | folgt mit dem ersten Programmcode (`go test ./...`) |
 | Seiten im Start-Test | `/` (bis das Programm steht) |
