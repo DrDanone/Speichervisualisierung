@@ -8,8 +8,9 @@ Dieses Gerüst füllen Markus und Claude im Abstimmungsgespräch zu Beginn des P
 
 Markus' Heimserver mit ZimaOS hat etwa 18 TB Speicher auf mehreren Festplatten. Das Programm zeigt auf einen Blick:
 
-- wie viel auf jeder Festplatte belegt und frei ist,
-- welche Ordner wie viel Platz brauchen, als Ringgrafik, in die man hineinklicken kann (Ordner in Ordner),
+- eine **Gesamtübersicht** über alle Festplatten zusammen: belegt, frei, und welche Platte wie viel beiträgt,
+- **pro Festplatte** eine eigene Ansicht: belegt, frei und die Aufteilung auf die Ordner,
+- welche Ordner wie viel Platz brauchen, als Ringgrafik, in die man hineinklicken kann (Ordner in Ordner), sowohl in der Gesamtübersicht als auch pro Festplatte,
 - wo die größten Ordner und Dateien liegen,
 - wie sich die Belegung über die Wochen verändert.
 
@@ -38,6 +39,7 @@ Nutzer: nur Markus.
 | E5 | Wie geht es in den Finder? | Jeder Ordner bekommt einen Knopf „Im Finder öffnen“, der auf die Netzwerkfreigabe des Servers zeigt (`smb://…`). Der Mac öffnet den Ordner dann im Finder. Namen der Freigaben klärt Schritt 2 |
 | E6 | Anmeldung | Keine eigene Anmeldung, weil die Seite nur im Heimnetz und über Netbird erreichbar ist |
 | E7 | Board | Keine zusätzliche Automatik für das Verschieben von Hand. Claude setzt die Status-Labels, die Karten wandern dann von selbst |
+| E8 | Mehrere Festplatten | Die Startseite zeigt die Summe aller Platten und je Platte einen Balken. Ein Klick auf eine Platte öffnet ihre eigene Ringgrafik. Welche Platten es gibt, liest das Programm aus den bereitgestellten Ordnern; die Zuordnung klärt Schritt 2 |
 
 ## 4. Grenzen
 
@@ -53,14 +55,14 @@ Drei Entwürfe liegen in `docs/logo-entwuerfe/`:
 - B: Festplatte mit Füllstand
 - C: Flächen unterschiedlicher Größe
 
-Gewählt: …
+Gewählt: A (Ringgrafik), liegt als `logo.svg` im Repo.
 
 ## 6. Abnahme
 
 Woran erkennt Markus, dass das Projekt fertig ist?
 
 - Die App lässt sich in ZimaOS über die YML-Datei installieren und erscheint als Kachel mit Logo.
-- Pro Festplatte sehe ich belegt und frei, die Summe passt zu dem, was ZimaOS anzeigt.
+- Ich sehe die Summe über alle Festplatten und pro Festplatte belegt, frei und die Aufteilung auf die Ordner. Die Zahlen passen zu dem, was ZimaOS anzeigt.
 - In der Ringgrafik kann ich bis in einzelne Ordner hineinklicken und sehe, wie groß sie sind.
 - Ich sehe eine Liste der größten Ordner und Dateien.
 - Ein Klick auf „Im Finder öffnen“ öffnet den Ordner auf meinem Mac.
