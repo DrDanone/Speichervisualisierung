@@ -15,7 +15,7 @@ Vorlage für neue Softwareprojekte von Markus. Der Standardfall ist ein Docker-C
 | `docs/Container.md` | Bau, Prüfung und Ablage des Containers, Startbeschreibungen, Namen und Ports |
 | `docs/Serverzugang.md` | Weg auf den Server, Einrichten und Sperren des Zugangs, Abläufe „Projekt einrichten“ (Teil Server) und „Version freigeben“ |
 | `scripts/server/` | Skripte für den Server: Erkunden, Zugang einrichten und sperren, Probe-Container, Testfassung umstellen (`testfassung/`) |
-| `Dockerfile`, `app/`, `logo.svg` | Bauanleitung für den Container mit einem winzigen Beispielprogramm und Logo-Platzhalter |
+| `Dockerfile`, `cmd/`, `internal/`, `web/`, `logo.svg` | Bauanleitung für den Container und das Go-Programm mit Seiten und Logo |
 | `docker-compose.zimaos.yml` | Startbeschreibung für den echten Betrieb als App in ZimaOS, mit Kachel |
 | `docker-compose.test.yml` | Startbeschreibung für den Start-Test der automatischen Prüfung |
 | `.env.example` | Beispieldatei für Zugangsdaten, ohne Werte |

@@ -155,3 +155,5 @@ Alle liegen in `scripts/server/`, laufen auf dem Server und werden vom Mac aus �
 | `claude-zugang.test.sh` | Tests f체r `claude-zugang.sh`, laufen in der automatischen Pr체fung | nein |
 | `testfassung/umstellen.sh` | Liegt auf dem Server im Ordner der Testfassung und l채uft dort: stellt sie auf `pr-<Nummer>` um und setzt ihre Daten zur체ck (`docs/Container.md`, Abschnitt 7) | ja, nur die Testfassung |
 | `testfassung/umstellen.test.sh` | Tests f체r `umstellen.sh`, laufen in der automatischen Pr체fung | nein |
+| `testfassung/testplatten.sh` | Legt einmal die zwei Testplatten der Testfassung an (ausgedachte Ordner und Dateien); bricht ab, wenn im Zielordner schon Fremdes liegt | ja, nur unterhalb des angegebenen Ordners |
+| `testfassung/testplatten.test.sh` | Tests f체r `testplatten.sh`, laufen in der automatischen Pr체fung | nein |

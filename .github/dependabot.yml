@@ -3,8 +3,7 @@
 # Nichts wird von selbst zusammengeführt; .github/workflows/wartung.yml macht
 # aus den Vorschlägen eine Karte im Backlog.
 #
-# Sobald die Programmiersprache eines Projekts feststeht, ergänzt Claude hier
-# einen Eintrag für deren Programmbibliotheken.
+# Programmbibliotheken (Go) stehen unten unter gomod.
 version: 2
 
 updates:
@@ -30,6 +29,19 @@ updates:
       automatik:
         patterns:
           - "*"
+    commit-message:
+      prefix: "chore"
+    labels: []
+
+  # Programmbibliotheken und Go-Version (go.mod). Das Programm braucht
+  # derzeit nur die Standardbibliothek; der Eintrag gilt für den Fall, dass
+  # später etwas dazukommt.
+  - package-ecosystem: gomod
+    directory: /
+    schedule:
+      interval: monthly
+      time: "05:00"
+      timezone: Europe/Berlin
     commit-message:
       prefix: "chore"
     labels: []

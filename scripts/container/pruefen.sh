@@ -13,6 +13,8 @@
 #   - Der Datenordner ist beschreibbar.
 #   - Die eigenen Prüfungen des Projekts aus scripts/container/projekt.sh
 #     sind erfüllt.
+# Beim Bau gibt es die Fassung (pr-<Nummer>, vX.Y.Z oder lokal) als
+# --build-arg FASSUNG mit; das Programm zeigt sie unten auf der Seite.
 # Danach räumt das Skript den Container und den Wegwerf-Ordner wieder ab.
 # Das gebaute Bild bleibt stehen, damit die Ablage es hochladen kann.
 #
@@ -138,15 +140,40 @@ fehlschlag() {
   exit 1
 }
 
-echo "3. Bild bauen: $bild"
+# Die Fassung, die das Programm unten auf der Seite zeigt. Das Bild wird nur
+# einmal gebaut und danach von ablage.yml umbenannt; beim Bau muss die
+# Fassung deshalb schon feststehen. Sie folgt aus GITHUB_REF:
+# refs/pull/<N>/merge ergibt pr-<N>, refs/tags/vX.Y.Z ergibt vX.Y.Z, alles
+# andere (auch ein Bau auf dem Mac) ergibt „lokal“. Das Muster ist streng,
+# weil der Wert in den Bau eingeht.
+fassung="lokal"
+case "${GITHUB_REF:-}" in
+  refs/pull/*/merge)
+    nummer="${GITHUB_REF#refs/pull/}"
+    nummer="${nummer%/merge}"
+    case "$nummer" in
+      "" | *[!0-9]*) ;;
+      *) fassung="pr-$nummer" ;;
+    esac
+    ;;
+  refs/tags/v*)
+    version="${GITHUB_REF#refs/tags/}"
+    if printf '%s\n' "$version" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+      fassung="$version"
+    fi
+    ;;
+esac
+
+echo "3. Bild bauen: $bild (Fassung $fassung)"
 if [ -n "${GITHUB_REPOSITORY:-}" ]; then
   # Die Angabe verknüpft das Bild in der GitHub-Ablage mit dem Repo.
   docker build --quiet \
     --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
     --label "org.opencontainers.image.revision=${GITHUB_SHA:-unbekannt}" \
+    --build-arg "FASSUNG=$fassung" \
     -t "$bild" . >/dev/null
 else
-  docker build --quiet -t "$bild" . >/dev/null
+  docker build --quiet --build-arg "FASSUNG=$fassung" -t "$bild" . >/dev/null
 fi
 
 echo "4. Container $container starten"

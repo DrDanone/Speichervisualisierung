@@ -33,6 +33,46 @@ services:
       - type: bind
         source: /DATA/AppData/speichervisualisierung/daten
         target: /daten
+      # Die Festplatten des Servers, alle nur zum Lesen (read_only): Das
+      # Programm kann nichts ändern, löschen oder verschieben. Welche Platte
+      # wo liegt, steht in docs/Spezifikation.md, Abschnitt 2. Ohne
+      # create_host_path legt Docker keinen fehlenden Ordner selbst an
+      # (als Administrator), sondern der Container startet nicht.
+      # Speicher (exFAT, 10 TB)
+      - type: bind
+        source: /media/Speicher
+        target: /platten/speicher
+        read_only: true
+        bind:
+          create_host_path: false
+      # Laufwerk (btrfs, 4 TB)
+      - type: bind
+        source: /media/Laufwerk
+        target: /platten/laufwerk
+        read_only: true
+        bind:
+          create_host_path: false
+      # Backup (btrfs, 3 TB)
+      - type: bind
+        source: /media/Backup
+        target: /platten/backup
+        read_only: true
+        bind:
+          create_host_path: false
+      # SSD2 (btrfs, 512 GB)
+      - type: bind
+        source: /media/SSD2
+        target: /platten/ssd2
+        read_only: true
+        bind:
+          create_host_path: false
+      # ZimaOS-HD, die Systemplatte (ext4, 970 GB)
+      - type: bind
+        source: /DATA
+        target: /platten/zimaos-hd
+        read_only: true
+        bind:
+          create_host_path: false
 
 # Angaben für die Kachel in der ZimaOS-Übersicht.
 x-casaos:

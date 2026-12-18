@@ -8,15 +8,16 @@ Der Standardfall eines Projekts ist ein Docker-Container auf dem Heimserver. Die
 
 | Datei | Wofür |
 |---|---|
-| `Dockerfile` | Bauanleitung für den Container. In der Vorlage ein winziges Beispielprogramm, das eine Seite und das Logo ausliefert |
-| `app/` | Das Beispielprogramm (eine Seite). Wird durch das eigentliche Programm ersetzt |
+| `Dockerfile` | Bauanleitung für den Container: Stufe 1 baut das Go-Programm, Stufe 2 enthält nur das fertige Programm auf `busybox`. Die Fassung kommt als `--build-arg FASSUNG=…` vom Start-Test |
+| `cmd/`, `internal/`, `web/` | Das Go-Programm: Start, Einstellungen, Webserver; `web/` enthält die eingebetteten Dateien der Seite (Kopie des Logos in `web/logo.svg`) |
 | `logo.svg` | Logo-Platzhalter. Das eigentliche Logo entsteht im Abstimmungsgespräch und ersetzt die Datei |
 | `docker-compose.zimaos.yml` | Startbeschreibung für den echten Betrieb. Markus installiert sie in ZimaOS als eigene App; daraus entsteht die Kachel |
 | `docker-compose.test.yml` | Startbeschreibung für den Start-Test der automatischen Prüfung |
 | `scripts/server/testfassung/docker-compose.yml` | Startbeschreibung der Testfassung als feste App in ZimaOS, mit Kachel. Claude installiert sie einmal und stellt sie dann um (Abschnitt 7) |
+| `scripts/server/testfassung/testplatten.sh` | Legt einmalig auf dem Server die zwei Testplatten mit ausgedachten Dateien an (nur unterhalb des angegebenen Ordners); dazu `testplatten.test.sh` |
 | `scripts/server/testfassung/umstellen.sh` | Stellt die Testfassung auf eine Fassung `pr-<Nummer>` um und setzt ihre Daten zurück; dazu `umstellen.test.sh` |
 | `.env.example` | Beispieldatei für Zugangsdaten, ohne Werte |
-| `.dockerignore` | Legt fest, was in den Container darf: nur `app/` und `logo.svg` |
+| `.dockerignore` | Legt fest, was in den Container darf: nur `cmd/`, `internal/`, `web/`, `go.mod`, `go.sum` und `logo.svg` |
 | `scripts/container/pruefen.sh` | Bau und Start-Test |
 | `scripts/container/projekt.sh` | Besonderheiten des Projekts für den Start-Test: geprüfte Seiten, eigene Prüfungen (Abschnitt 6) |
 | `scripts/container/namen-pruefen.sh` | Prüft, ob die Startbeschreibungen zum Repo passen |
@@ -40,7 +41,7 @@ Egal in welcher Programmiersprache das Programm geschrieben ist:
 - Daten liegen im Container unter **`/daten`**. Auf dem Server ist das der Unterordner `daten` im Datenordner des Projekts.
 - **Zugangsdaten** kommen nur über die Datei `.env` auf dem Server in den Container, nie über das Repo oder den Bau.
 - Der gebaute Container ist in der GitHub-Ablage **öffentlich abrufbar** (Abschnitt 4). Er enthält deshalb nur das Programm, nie Zugangsdaten oder echte Daten.
-- Beim Bauen spielt das `Dockerfile` die **Sicherheitsupdates des Grundsystems** ein (bei Debian `apt-get upgrade` vor dem Installieren weiterer Pakete). Die offiziellen Grundbilder werden oft erst Tage nach einem Sicherheitsupdate neu gebaut; ohne diesen Schritt bliebe eine gemeldete Lücke auch nach einem neuen Bau im Container (Abschnitt 11). Hat das Grundbild keine Paketverwaltung, wie das Beispielprogramm der Vorlage, entfällt der Schritt.
+- Beim Bauen spielt das `Dockerfile` die **Sicherheitsupdates des Grundsystems** ein (bei Debian `apt-get upgrade` vor dem Installieren weiterer Pakete). Die offiziellen Grundbilder werden oft erst Tage nach einem Sicherheitsupdate neu gebaut; ohne diesen Schritt bliebe eine gemeldete Lücke auch nach einem neuen Bau im Container (Abschnitt 11). Hat das Grundbild keine Paketverwaltung, wie `busybox` in diesem Projekt, entfällt der Schritt.
 - Im fertigen Container steckt **nur, was das Programm zur Laufzeit braucht**. Werkzeuge zum Bauen und Installieren (zum Beispiel Paketverwaltungen der Programmiersprache) bleiben draußen oder werden am Ende entfernt. Was nicht drin ist, kann keine Sicherheitslücke haben.
 
 ## 3. Namen und Ports
@@ -88,7 +89,7 @@ Ob alles zusammenpasst, prüft `sh scripts/container/namen-pruefen.sh DrDanone/<
 
 ## 6. Wenn die Programmiersprache feststeht
 
-- `Dockerfile` und `app/` durch das eigentliche Programm ersetzen. Die Punkte aus Abschnitt 2 bleiben.
+- `Dockerfile` durch den Bau des eigentlichen Programms ersetzen (die Vorlage bringt ein Beispielprogramm im Ordner `app/` mit; hier ist es durch das Go-Programm ersetzt). Die Punkte aus Abschnitt 2 bleiben.
 - `.dockerignore` um die Ordner des Programms erweitern. Die Datei erlaubt weiterhin nur ausdrücklich Genanntes.
 - `.github/dependabot.yml` um die Programmbibliotheken der Sprache ergänzen.
 - `.github/workflows/pruefung.yml` um Tests und Stilprüfung der Sprache ergänzen, `docs/Code-Richtlinien.md` um den sprachspezifischen Teil.

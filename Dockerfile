@@ -1,20 +1,39 @@
-# Bauanleitung für den Container.
+# Bauanleitung für den Container (docs/Container.md).
 #
-# In der Vorlage steckt nur ein Beispielprogramm: ein winziger Webserver, der
-# die Seite aus dem Ordner app/ und das Logo ausliefert. Sobald die
-# Programmiersprache eines Projekts feststeht, ersetzt Claude diese Datei.
-# Dabei bleiben vier Dinge gleich (docs/Container.md):
+# Zwei Stufen: Die erste baut das Programm mit dem offiziellen Go-Bild, die
+# zweite enthält nur das fertige Programm auf einem winzigen Grundbild. Vier
+# Dinge bleiben dabei gleich (docs/Container.md, Abschnitt 2):
 #   - das Programm hört im Container auf Port 8080,
 #   - es läuft ohne Administratorrechte,
 #   - es liefert sein Logo unter /logo.svg aus (für die Kachel in ZimaOS),
 #   - es hat eine Selbstprüfung (HEALTHCHECK).
 
-# Feste Version samt Prüfsumme, damit sich das Grundbild nie von selbst ändert.
-# Neue Versionen meldet GitHub einmal im Monat (.github/dependabot.yml).
+# Stufe 1: Bauen. Feste Version samt Prüfsumme, damit sich das Bild nie von
+# selbst ändert. Neue Versionen meldet GitHub einmal im Monat
+# (.github/dependabot.yml).
+FROM golang:1.27.5-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS bau
+
+WORKDIR /bau
+# Das Programm braucht nur die Standardbibliothek; es gibt keine Bausteine zu laden.
+COPY go.mod ./
+COPY cmd/ cmd/
+COPY internal/ internal/
+COPY web/ web/
+
+# Die Fassung (zum Beispiel pr-12 oder v0.1.0) gibt pruefen.sh beim Bau mit;
+# das Bild wird nur einmal gebaut und danach nur noch umbenannt.
+ARG FASSUNG=lokal
+RUN CGO_ENABLED=0 go build -trimpath \
+      -ldflags "-s -w -X main.version=${FASSUNG}" \
+      -o /speicher ./cmd/speicher
+
+# Stufe 2: Laufzeit. Busybox statt distroless oder scratch, weil der
+# Start-Test (scripts/container/pruefen.sh) im Container `id` und `sh`
+# aufruft. Es hat keine Paketverwaltung, deshalb entfällt das Einspielen
+# von Sicherheitsupdates des Grundsystems; der Bau-Stoff bleibt in Stufe 1.
 FROM busybox:1.38.0@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4
 
-COPY app/ /srv/www/
-COPY logo.svg /srv/www/logo.svg
+COPY --from=bau /speicher /speicher
 
 # Ohne Administratorrechte. Die Startbeschreibungen setzen stattdessen den
 # Benutzer, dem der Datenordner auf dem Server gehört.
@@ -22,14 +41,11 @@ USER 65534:65534
 
 EXPOSE 8080
 
-# Selbstprüfung: Antwortet die Startseite, gilt der Container als gesund.
+# Selbstprüfung ohne Shell: Das Programm ruft seine eigene Seite /healthz ab.
 HEALTHCHECK --interval=15s --timeout=5s --start-period=10s --retries=3 \
-  CMD wget -q -O /dev/null http://127.0.0.1:8080/ || exit 1
+  CMD ["/speicher", "healthcheck"]
 
-# Der kleine Webserver reagiert nicht auf die höfliche Bitte, sich zu beenden.
-# Er hat nichts zu sichern, deshalb wird er beim Stoppen sofort beendet statt
-# erst nach zehn Sekunden Wartezeit.
-STOPSIGNAL SIGKILL
+# Das Programm beendet sich bei SIGTERM sauber (höchstens 10 Sekunden).
+STOPSIGNAL SIGTERM
 
-# Eine Zeile ins Protokoll, dann den Webserver im Vordergrund starten (-f).
-CMD ["sh", "-c", "echo 'Beispielprogramm gestartet, es hört auf Port 8080.'; exec httpd -f -p 8080 -h /srv/www"]
+ENTRYPOINT ["/speicher"]

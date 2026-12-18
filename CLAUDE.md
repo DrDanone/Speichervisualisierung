@@ -66,7 +66,7 @@ Passwörter und Schlüssel stehen nie in dieser Datei.
 
 ## Projektspezifisch
 
-Füllt Claude bei „Projekt einrichten“. Programmiersprache, Testbefehl und die Seiten im Start-Test kommen dazu, sobald die Sprache feststeht; die Seiten und eigene Prüfungen stehen in `scripts/container/projekt.sh` (`docs/Container.md`, Abschnitt 6). In der Vorlage selbst bleibt dieser Abschnitt leer.
+Füllt Claude bei „Projekt einrichten“. Die Seiten und eigene Prüfungen stehen in `scripts/container/projekt.sh` (`docs/Container.md`, Abschnitt 6). In der Vorlage selbst bleibt dieser Abschnitt leer.
 
 | Punkt | Angabe |
 |---|---|
@@ -74,6 +74,6 @@ Füllt Claude bei „Projekt einrichten“. Programmiersprache, Testbefehl und d
 | Port echter Betrieb | 8101 (am 18.12.2026 als frei geprüft) |
 | Port Testfassung | 9101 (am 18.12.2026 als frei geprüft) |
 | Programmiersprache | Go |
-| Testbefehl | folgt mit dem ersten Programmcode (`go test ./...`) |
-| Seiten im Start-Test | `/` (bis das Programm steht) |
+| Testbefehl | `go test ./...` (die Prüfung auf GitHub läuft zusätzlich `gofmt -l .` und `go vet ./...`) |
+| Seiten im Start-Test | `/` und `/healthz` (dazu immer `/logo.svg`) |
 | Board | 9 (`https://github.com/users/DrDanone/projects/9`), Nummer in `.github/board.json` |

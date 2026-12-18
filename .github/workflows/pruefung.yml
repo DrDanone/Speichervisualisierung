@@ -70,8 +70,42 @@ jobs:
 
       - run: sh scripts/server/testfassung/umstellen.test.sh
 
+      - run: sh scripts/server/testfassung/testplatten.test.sh
+
       # erkunden.sh liest nur und muss auf jedem Linux ohne Abbruch durchlaufen.
       - run: sh scripts/server/erkunden.sh > /dev/null
+
+  go:
+    name: "Go: Tests und Stil"
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Die Go-Version steht in go.mod; der Baustein holt genau sie.
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      # gofmt -l listet Dateien, die nicht im Standardstil sind; die Liste
+      # muss leer sein.
+      - name: Stil prüfen (gofmt)
+        run: |
+          nicht_formatiert=$(gofmt -l .)
+          if [ -n "$nicht_formatiert" ]; then
+            echo "Diese Dateien sind nicht mit gofmt formatiert:"
+            echo "$nicht_formatiert"
+            exit 1
+          fi
+
+      - run: go vet ./...
+
+      - run: go test -race ./...
 
   container:
     name: Bau des Containers und Start-Test

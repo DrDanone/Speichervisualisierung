@@ -7,27 +7,22 @@
 # shellcheck disable=SC1111
 
 # Seiten, die der Start-Test abruft; jede muss ohne Anmeldung mit 200
-# antworten. Das Logo prüft der Start-Test immer zusätzlich. Verlangt die
-# Startseite eine Anmeldung, hier eine Seite eintragen, die ohne Anmeldung
-# erreichbar ist, zum Beispiel die Selbstprüfung oder die Anmeldeseite.
-# Mehrere Seiten mit Leerzeichen trennen: PFADE="/healthz /anmelden/"
+# antworten. Das Logo prüft der Start-Test immer zusätzlich.
 # shellcheck disable=SC2034
-PFADE="/"
+PFADE="/ /healthz"
 
-# Eigene Prüfungen: Ist die Funktion zusatz_pruefen vorhanden, ruft
-# pruefen.sh sie nach den allgemeinen Prüfungen auf, solange der Container
-# noch läuft. Zur Verfügung stehen:
-#   container        Name des Containers, für docker exec
-#   port             Port auf dem Prüfrechner, für curl http://127.0.0.1:$port/…
-#   fehlschlag "…"   bricht den Start-Test mit der Meldung und dem Protokoll ab
-# Jede Prüfung gehört in ein „if … fehlschlag“ wie im Beispiel. Bricht ein
-# Befehl außerhalb davon ab, endet der Start-Test nur mit einer allgemeinen
-# Meldung.
-# Beispiel (Zeichen # am Zeilenanfang entfernen):
-#
-# zusatz_pruefen() {
-#   if ! docker exec "$container" test -f /daten/datenbank.sqlite3; then
-#     fehlschlag "Im Datenordner fehlt die Datenbank."
-#   fi
-#   echo "   Die Datenbank liegt im Datenordner."
-# }
+# Eigene Prüfungen: pruefen.sh ruft zusatz_pruefen nach den allgemeinen
+# Prüfungen auf, solange der Container noch läuft (docs/Container.md,
+# Abschnitt 6).
+zusatz_pruefen() {
+  # Die Platte aus docker-compose.test.yml ist nur lesend eingebunden. Die
+  # Schreibprobe gelingt nur, wenn das Anlegen einer Datei ausdrücklich an
+  # einem schreibgeschützten Dateisystem scheitert; scheitert es aus einem
+  # anderen Grund (zum Beispiel fehlendes Recht) oder gelingt es, endet sie
+  # mit Fehler. Nur read_only schützt die Dateien auf dem Server, auf denen
+  # der Container als derselbe Benutzer wie deren Besitzer läuft.
+  if ! docker exec "$container" /speicher schreibprobe /platten/test; then
+    fehlschlag "Der Container kann auf die eingebundene Platte /platten/test schreiben oder das Schreiben scheitert aus einem anderen Grund als „schreibgeschützt“."
+  fi
+  echo "   Die Platte /platten/test ist schreibgeschützt."
+}

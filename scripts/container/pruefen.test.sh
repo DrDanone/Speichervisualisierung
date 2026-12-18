@@ -179,6 +179,7 @@ case "$*" in
   *"RestartPolicy"*) echo "unless-stopped" ;;
   *"exec wetter-test id -u"*) echo "999" ;;
   "logs wetter-test") echo "Protokollzeile des Containers" ;;
+  *"/speicher schreibprobe"*) if [ -n "${ERSATZ_SCHREIBPROBE_SCHEITERT:-}" ]; then exit 1; fi ;;
 esac
 DATEI
 cat > "$arbeit/voll/curl" <<'DATEI'
@@ -260,6 +261,55 @@ elif ! printf '%s' "$protokoll" | grep -q "http://127.0.0.1:12345/\*$"; then
   fehler "ein Eintrag mit * wird wörtlich abgerufen" "$protokoll"
 else
   echo "ok: ein Eintrag mit * wird wörtlich abgerufen"
+fi
+
+# Fälle 11 bis 15: Die Fassung, die beim Bau mitgegeben wird, folgt aus
+# GITHUB_REF.
+cat > "$arbeit/eigen/scripts/container/projekt.sh" <<'DATEI'
+#!/bin/sh
+DATEI
+
+# fassung_pruefen <Beschreibung> <GITHUB_REF oder leer> <erwartete Fassung>
+fassung_pruefen() {
+  PROTOKOLL="$arbeit/eigen.protokoll"
+  : > "$PROTOKOLL"
+  export PROTOKOLL
+  code=0
+  if [ -n "$2" ]; then
+    ausgabe=$(PATH="$arbeit/voll:$PATH" GITHUB_REPOSITORY=DrDanone/wetter GITHUB_REF="$2" sh "$arbeit/eigen/scripts/container/pruefen.sh" 2>&1) || code=$?
+  else
+    ausgabe=$(env -u GITHUB_REF PATH="$arbeit/voll:$PATH" GITHUB_REPOSITORY=DrDanone/wetter sh "$arbeit/eigen/scripts/container/pruefen.sh" 2>&1) || code=$?
+  fi
+  protokoll=$(cat "$PROTOKOLL")
+  if ! printf '%s\n' "$protokoll" | grep -q "^docker build .*--build-arg FASSUNG=$3 "; then
+    fehler "$1 (erwartet FASSUNG=$3)" "$protokoll"
+  else
+    echo "ok: $1"
+  fi
+}
+
+fassung_pruefen "ein Pull Request gibt pr-<Nummer> als Fassung mit" refs/pull/12/merge pr-12
+fassung_pruefen "ein Tag gibt vX.Y.Z als Fassung mit" refs/tags/v1.2.3 v1.2.3
+fassung_pruefen "ein Zweig ergibt die Fassung lokal" refs/heads/main lokal
+fassung_pruefen "ohne GITHUB_REF ergibt sich die Fassung lokal" "" lokal
+fassung_pruefen "ein Tag mit fremdem Inhalt ergibt die Fassung lokal" "refs/tags/v1.2.3;rm" lokal
+fassung_pruefen "eine Pull-Request-Nummer mit fremdem Inhalt ergibt die Fassung lokal" "refs/pull/1x2/merge" lokal
+
+# Fall 16: Mit der mitgelieferten projekt.sh macht der Start-Test die
+# Schreibprobe, und eine gescheiterte Probe macht ihn rot.
+cp "$quelle/projekt.sh" "$arbeit/eigen/scripts/container/projekt.sh"
+PROTOKOLL="$arbeit/eigen.protokoll"
+: > "$PROTOKOLL"
+export PROTOKOLL
+code=0
+ausgabe=$(ERSATZ_SCHREIBPROBE_SCHEITERT=1 PATH="$arbeit/voll:$PATH" GITHUB_REPOSITORY=DrDanone/wetter sh "$arbeit/eigen/scripts/container/pruefen.sh" 2>&1) || code=$?
+protokoll=$(cat "$PROTOKOLL")
+if [ "$code" -ne 1 ] || ! printf '%s' "$ausgabe" | grep -q "^Fehler: Der Container kann auf die eingebundene Platte"; then
+  fehler "eine gescheiterte Schreibprobe macht den Start-Test rot (Code $code)" "$ausgabe"
+elif ! printf '%s' "$protokoll" | grep -q "exec wetter-test /speicher schreibprobe /platten/test"; then
+  fehler "der Start-Test ruft die Schreibprobe auf" "$protokoll"
+else
+  echo "ok: eine gescheiterte Schreibprobe macht den Start-Test rot"
 fi
 
 if [ "$fehlschlaege" -ne 0 ]; then
