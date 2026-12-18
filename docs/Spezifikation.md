@@ -1,6 +1,6 @@
 # Spezifikation: Speichervisualisierung
 
-Stand: 18.12.2026 · Ergebnis des Abstimmungsgesprächs · Status: Entwurf
+Stand: 18.12.2026 · Ergebnis des Abstimmungsgesprächs · Status: abgestimmt
 
 Dieses Gerüst füllen Markus und Claude im Abstimmungsgespräch zu Beginn des Projekts. Es ist neben `CLAUDE.md` die wichtigste Grundlage für alle Karten.
 
@@ -23,16 +23,16 @@ Nutzer: nur Markus.
 | Punkt | Angabe |
 |---|---|
 | Kurzname | `speichervisualisierung` (muss zum Repo-Namen passen) |
-| Programmiersprache | Vorschlag: Go (siehe E1) |
+| Programmiersprache | Go (siehe E1) |
 | Erreichbarkeit | nur Serveradresse und Port im Heimnetz, unterwegs über Netbird; keine eigene Adresse unter `scheycloud.org` |
-| Port echter Betrieb / Testfassung | der nächste freie ab 8100 / derselbe plus 1000; wird in Schritt 2 auf dem Server geprüft |
+| Port echter Betrieb / Testfassung | vorläufig 8101 / 9101 (der nächste freie ab 8100, derselbe plus 1000); wird in Schritt 2 auf dem Server geprüft |
 | Fremde Systeme, mit denen das Programm spricht | keine. Es liest nur die Festplatten des Servers, die ihm schreibgeschützt bereitgestellt werden |
 
 ## 3. Entscheidungen
 
 | Nr. | Frage | Entscheidung |
 |---|---|---|
-| E1 | Programmiersprache | Vorschlag Go: liest sehr viele Dateien schnell, braucht kaum fremde Bausteine, ergibt einen kleinen Container |
+| E1 | Programmiersprache | Go: liest sehr viele Dateien schnell, braucht kaum fremde Bausteine, ergibt einen kleinen Container |
 | E2 | Wie kommt das Programm an die Festplatten? | Die Ordner der Festplatten werden dem Container **nur lesend** bereitgestellt (`:ro`). Welche Ordner genau, klärt Schritt 2 auf dem Server |
 | E3 | Wann wird gezählt? | Einmal pro Nacht von selbst, zusätzlich mit einem Knopf „Jetzt neu einlesen“. Die Anzeige nutzt immer den letzten fertigen Stand und zeigt, von wann er ist |
 | E4 | Wo liegen die Ergebnisse? | Im Datenordner des Programms (`/DATA/AppData/speichervisualisierung/daten`), auch der Verlauf für die Wochenansicht |

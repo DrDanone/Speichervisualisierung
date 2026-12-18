@@ -5,18 +5,14 @@
 # feste App in ZimaOS (scripts/server/testfassung/, docs/Container.md,
 # Abschnitt 7). Namen und Port sind trotzdem dieselben, damit die Prüfung
 # den Container so startet wie der Server.
-#
-# „projekt-vorlage“ ist der Kurzname der Vorlage. In einem neuen Projekt
-# ersetzt Claude ihn bei „Projekt einrichten“ durch den Kurznamen des
-# Projekts und trägt den Port der Testfassung ein.
-name: projekt-vorlage-test
+name: speichervisualisierung-test
 
 services:
   app:
     # VERSION ist die Fassung aus der GitHub-Ablage: pr-<Nummer> für einen
     # Pull Request, vX.Y.Z für eine Version.
-    image: ghcr.io/drdanone/projekt-vorlage:${VERSION:?Bitte VERSION angeben, zum Beispiel VERSION=pr-12}
-    container_name: projekt-vorlage-test
+    image: ghcr.io/drdanone/speichervisualisierung:${VERSION:?Bitte VERSION angeben, zum Beispiel VERSION=pr-12}
+    container_name: speichervisualisierung-test
     # Startet nach einem Neustart des Servers von selbst wieder.
     restart: unless-stopped
     # Ohne Administratorrechte: als der Benutzer, dem der Datenordner gehört,
@@ -28,7 +24,7 @@ services:
       - no-new-privileges:true
     ports:
       # Port auf dem Server : Port im Container (im Container immer 8080)
-      - "9100:8080"
+      - "9101:8080"
     # Zugangsdaten und Einstellungen; die Datei liegt nur auf dem Server.
     env_file:
       - .env

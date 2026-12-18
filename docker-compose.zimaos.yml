@@ -3,19 +3,15 @@
 # Markus installiert diese Datei in ZimaOS als eigene App; daraus entsteht die
 # Kachel in der Übersicht. Eine neue Version trägt er in den Einstellungen der
 # App selbst ein (docs/Serverzugang.md, „Version freigeben“).
-#
-# „projekt-vorlage“ ist der Kurzname der Vorlage. In einem neuen Projekt
-# ersetzt Claude ihn bei „Projekt einrichten“ durch den Kurznamen des
-# Projekts und trägt Port, Titel und Beschreibung ein.
-name: projekt-vorlage
+name: speichervisualisierung
 
 services:
-  projekt-vorlage:
+  speichervisualisierung:
     # Immer eine feste Version, nie „latest“: So ändert sich das Programm
     # nur, wenn Markus eine neue Version einträgt, und die Vorversion bleibt
     # als Rückweg auf dem Server.
-    image: ghcr.io/drdanone/projekt-vorlage:v0.1.0
-    container_name: projekt-vorlage
+    image: ghcr.io/drdanone/speichervisualisierung:v0.1.0
+    container_name: speichervisualisierung
     # Startet nach einem Neustart des Servers von selbst wieder.
     restart: unless-stopped
     # Ohne Administratorrechte: als der Benutzer, dem der Datenordner gehört,
@@ -28,36 +24,36 @@ services:
     ports:
       # published: Port auf dem Server, target: Port im Container (immer 8080)
       - target: 8080
-        published: "8100"
+        published: "8101"
         protocol: tcp
     # Zugangsdaten und Einstellungen; die Datei liegt nur auf dem Server.
     env_file:
-      - /DATA/AppData/projekt-vorlage/.env
+      - /DATA/AppData/speichervisualisierung/.env
     volumes:
       - type: bind
-        source: /DATA/AppData/projekt-vorlage/daten
+        source: /DATA/AppData/speichervisualisierung/daten
         target: /daten
 
 # Angaben für die Kachel in der ZimaOS-Übersicht.
 x-casaos:
   architectures:
     - amd64
-  main: projekt-vorlage
+  main: speichervisualisierung
   author: Markus
   category: Eigene Programme
   title:
-    en_us: Projektvorlage
-    de_de: Projektvorlage
+    en_us: Speicher
+    de_de: Speicher
   tagline:
-    en_us: Beispielprogramm der Vorlage
-    de_de: Beispielprogramm der Vorlage
+    en_us: Wofür der Platz auf den Festplatten gebraucht wird
+    de_de: Wofür der Platz auf den Festplatten gebraucht wird
   description:
-    en_us: Beispielprogramm der Vorlage. Zeigt nur, dass Bau, Start und Ablage funktionieren.
-    de_de: Beispielprogramm der Vorlage. Zeigt nur, dass Bau, Start und Ablage funktionieren.
+    en_us: Zeigt, wie voll die Festplatten des Servers sind und welche Ordner wie viel Platz brauchen. Liest nur, ändert nichts.
+    de_de: Zeigt, wie voll die Festplatten des Servers sind und welche Ordner wie viel Platz brauchen. Liest nur, ändert nichts.
   # Das Programm liefert sein Logo selbst aus; aus einem privaten Repo kann
   # ZimaOS es nicht laden.
-  icon: http://192.168.178.47:8100/logo.svg
-  # Die Kachel öffnet http://<Serveradresse>:8100/
+  icon: http://192.168.178.47:8101/logo.svg
+  # Die Kachel öffnet http://<Serveradresse>:8101/
   scheme: http
-  port_map: "8100"
+  port_map: "8101"
   index: /
