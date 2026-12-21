@@ -9,7 +9,7 @@ Diese Datei beschreibt, wie Claude auf den Heimserver kommt, wie der Zugang eing
 | Punkt | Festlegung |
 |---|---|
 | Von wo | Nur aus Claude Code auf dem Mac. Aus dem Chat ist der Server nicht erreichbar (Befund vom 14.11.2026) |
-| Wohin | Heimserver mit ZimaOS, `192.168.178.47`, per SSH |
+| Wohin | Heimserver mit ZimaOS im Heimnetz, per SSH. Die Adresse steht nur im Eintrag `heimserver` auf dem Mac, nicht im Repo |
 | Wann | Nur wenn der Mac an ist und im Heimnetz hängt, unterwegs über Netbird |
 | Wie | Mit dem Aufruf `ssh heimserver`. Der Name `heimserver` ist ein Eintrag in `~/.ssh/config` auf dem Mac, der Adresse, Benutzer und Schlüssel zusammenfasst (Abschnitt 3, Schritt 2) |
 | Als wer | Mit eigenem Zugang für Claude, den Markus jederzeit sperren kann (Abschnitt 2) |
@@ -31,7 +31,7 @@ Das Skript `scripts/server/claude-zugang.sh` erledigt beides: `einrichten` träg
 Sperren kann Markus jederzeit selbst, im Terminal des Mac:
 
 ```bash
-ssh <benutzer>@192.168.178.47 'sh -s -- sperren' < scripts/server/claude-zugang.sh
+ssh <benutzer>@<server-adresse> 'sh -s -- sperren' < scripts/server/claude-zugang.sh
 ```
 
 Bei Variante A steht davor `sudo BENUTZER=claude`.
@@ -55,7 +55,7 @@ Vorlage für den Eintrag in `~/.ssh/config` auf dem Mac (`<benutzer>` ist `claud
 
 ```
 Host heimserver
-    HostName 192.168.178.47
+    HostName <server-adresse>
     User <benutzer>
     IdentityFile ~/.ssh/heimserver_claude
     IdentitiesOnly yes
@@ -78,11 +78,11 @@ ssh-add --apple-use-keychain ~/.ssh/heimserver_claude
 Befehle für die Schritte 3 bis 6:
 
 ```bash
-ssh <benutzer>@192.168.178.47 'sh -s' < scripts/server/erkunden.sh
+ssh <benutzer>@<server-adresse> 'sh -s' < scripts/server/erkunden.sh
 ```
 
 ```bash
-ssh <benutzer>@192.168.178.47 "sh -s -- einrichten '$(cat ~/.ssh/heimserver_claude.pub)'" < scripts/server/claude-zugang.sh
+ssh <benutzer>@<server-adresse> "sh -s -- einrichten '$(cat ~/.ssh/heimserver_claude.pub)'" < scripts/server/claude-zugang.sh
 ```
 
 ```bash
@@ -117,7 +117,7 @@ Ort: Claude Code. Voraussetzung: Markus hat die Testfassung geprüft und den Pul
 | 1 | Versionsnummer nach `vX.Y.Z` festlegen, Eintrag in `CHANGELOG.md` prüfen, Tag und GitHub-Release anlegen. GitHub baut daraufhin das Bild `ghcr.io/drdanone/<kurzname>:vX.Y.Z`, prüft es mit dem Start-Test und legt es in der GitHub-Ablage ab (Automatik „Ablage“) |
 | 2 | Warten, bis der Bau fertig ist |
 | 3 | Vorherige Version notieren (`docker ps` zeigt das laufende Bild). Sie bleibt auf dem Server, damit ein Rückweg möglich ist |
-| 4 | Markus stößt das Update in ZimaOS selbst an: Claude nennt ihm die neue Versionsnummer (`ghcr.io/drdanone/<kurzname>:vX.Y.Z`), Markus trägt sie in den Einstellungen der App ein und speichert. Claude wartet auf seine Rückmeldung. Grund: ZimaOS verwaltet die App, an ihre Startbeschreibung kommt `markus` ohne Administratorrechte nicht heran |
+| 4 | Markus stößt das Update in ZimaOS selbst an: Claude nennt ihm die neue Versionsnummer (`ghcr.io/drdanone/<kurzname>:vX.Y.Z`), Markus trägt sie in den Einstellungen der App ein und speichert. Claude wartet auf seine Rückmeldung. Grund: ZimaOS verwaltet die App, an ihre Startbeschreibung kommt der Benutzer von Markus ohne Administratorrechte nicht heran |
 | 5 | Prüfen: Container läuft, Protokoll ohne Fehler, Seite antwortet auf dem Port |
 | 6 | Die Testfassung bleibt stehen; sie wird nicht abgeräumt und bei der nächsten Abnahme umgestellt (`docs/Container.md`, Abschnitt 7) |
 | 7 | Bericht an Markus: Version, vorherige Version, was geprüft wurde. Übergabezeile |
@@ -126,21 +126,20 @@ Rückweg, falls die neue Version nicht läuft: Markus setzt in ZimaOS die vorher
 
 ## 6. Befunde vom Server
 
-Erkundung am 16.11.2026 mit `erkunden.sh` und einigen Nachfragen von Hand (ZimaOS v1.8.0 auf dem ZimaCube). Die Rohausgabe kommt nicht ins Repo.
+Erkundung am 16.11.2026 mit `erkunden.sh` und einigen Nachfragen von Hand. Die Rohausgabe kommt nicht ins Repo. Weil das Repo öffentlich ist, stehen hier nur die Folgen für die Arbeit, keine Adressen, belegten Ports oder Namen anderer Programme auf dem Server.
 
 | Frage | Erwartung | Befund | Folge |
 |---|---|---|---|
-| Lässt ZimaOS weitere Benutzer zu, die Neustart und Update überleben? | unklar | Nur bedingt. Das System selbst ist schreibgeschützt; `/etc` liegt als Schicht darüber und übersteht einen Neustart, ob auch ein Systemupdate, ist offen. `/home` ist schreibgeschützt, ein neuer Benutzer bekäme dort keinen Ordner. `sudo` verlangt das Passwort von Markus. Der Benutzer `markus` selbst hat seinen Ordner in `/DATA` | Variante A ist aufwendig und unsicher, Variante B passt |
-| Benutzer für Claude und Variante | `claude`, Variante A | Variante B, von Markus am 16.11.2026 gewählt: Schlüssel `claude-code` am Benutzer `markus` (Ordner `/DATA/.ssh`, Gruppe `docker` vorhanden). Eingetragen und mit `ssh heimserver` getestet | `CLAUDE.md`, Abschnitt „Server“ |
-| Ablageort für Daten | `/DATA/AppData/<kurzname>` | Bestätigt. Die eigenen Programme liegen schon so (`/DATA/AppData/squashplaner-test`, `teampoker`, `einladungsapp`); `markus` darf dort Ordner anlegen | `CLAUDE.md`, Ordnerschema |
-| Welche Ports sind frei? | 8100 aufwärts frei | Bestätigt: 8100–8199 und 9100–9199 sind frei. Belegt sind unter anderem 81, 82, 446 (NGINX), 2283, 3003, 3004, 3080, 3220, 3333, 5432, 8081, 8082, 8088, 8090, 8200, 8581, 8601, 10081, 10380, 10444 | Regel aus Abschnitt 4 bleibt: echter Betrieb ab 8100, Testfassung plus 1000 |
-| Wie ist NGINX aufgebaut, wie entsteht ein Eintrag für ein neues Projekt? | NGINX läuft als Container, Einträge über dessen Oberfläche oder Einstellungsdateien | Nginx Proxy Manager als Container `nginxproxymanager`: Oberfläche auf Port 81, Eingang von außen auf 446 (und 82 ohne Verschlüsselung). Einträge entstehen über die Oberfläche; die Dateien darunter (`/DATA/AppData/nginxproxymanager/data/nginx/proxy_host/`) erzeugt das Programm selbst | Einträge nur über die Oberfläche, nicht in den Dateien. Wer das macht (Markus oder Claude im Browser), klärt Karte #4 |
-| Was verlangt ZimaOS für eine Kachel, und lädt sie das Logo aus einem privaten Repo? | Kachel über Angaben in der Startbeschreibung (`x-casaos`); Logo aus einem privaten Repo lädt die Oberfläche nicht, das Programm liefert sein Logo selbst aus | Kachel über einen `x-casaos`-Block in der Startbeschreibung (Titel, Port, Symbol als Internetadresse; Beispiel in `/DATA/AppData/squash-app/docker-compose.zimaos.yml`). Die eigenen Programme laufen als ZimaOS-Apps (`/var/lib/casaos/apps/custom__…`, nur für Root lesbar). Das Logo lädt der Browser über die angegebene Adresse; aus einem privaten Repo geht das nicht. Nicht ausprobiert | Programm liefert sein Logo selbst aus (`/logo.svg`). Die Vorlage bringt die Startbeschreibung `docker-compose.zimaos.yml` mit, die Markus in ZimaOS installiert (Karte #2); `casaos-cli` wird nicht gebraucht |
-| Docker und Startbeschreibungen | `docker compose` steht bereit | `docker compose` ist vorhanden, scheitert aber, weil der Docker-Einstellungsordner von `markus` (`/DATA/.docker`) nur Root gehört. Mit `DOCKER_CONFIG` auf einen eigenen Ordner läuft es. Gleiches gilt für `docker login ghcr.io` | Nur für die Testfassung nötig: `umstellen.sh` setzt `DOCKER_CONFIG=/DATA/AppData/.claude-docker` selbst und braucht ihn nur zum Holen des Bildes. Der echte Betrieb läuft über ZimaOS, die Pakete sind öffentlich, `docker login` entfällt |
+| Lässt ZimaOS weitere Benutzer zu, die Neustart und Update überleben? | unklar | Nur bedingt. Das System selbst ist schreibgeschützt; `/etc` liegt als Schicht darüber und übersteht einen Neustart, ob auch ein Systemupdate, ist offen. `/home` ist schreibgeschützt, ein neuer Benutzer bekäme dort keinen Ordner. `sudo` verlangt das Passwort von Markus. Der Benutzer von Markus hat seinen Ordner in `/DATA` | Variante A ist aufwendig und unsicher, Variante B passt |
+| Benutzer für Claude und Variante | `claude`, Variante A | Variante B, von Markus am 16.11.2026 gewählt: Schlüssel `claude-code` am Benutzer von Markus (Gruppe `docker` vorhanden). Eingetragen und mit `ssh heimserver` getestet | `CLAUDE.md`, Abschnitt „Server“ |
+| Ablageort für Daten | `/DATA/AppData/<kurzname>` | Bestätigt. Die eigenen Programme liegen schon so; der Benutzer von Markus darf dort Ordner anlegen | `CLAUDE.md`, Ordnerschema |
+| Welche Ports sind frei? | 8100 aufwärts frei | Bestätigt: 8100–8199 und 9100–9199 sind frei. Vor jedem neuen Projekt prüft Claude den Port erneut auf dem Server | Regel aus Abschnitt 4 bleibt: echter Betrieb ab 8100, Testfassung plus 1000 |
+| Wie ist NGINX aufgebaut, wie entsteht ein Eintrag für ein neues Projekt? | NGINX läuft als Container, Einträge über dessen Oberfläche oder Einstellungsdateien | Nginx Proxy Manager als Container. Einträge entstehen über seine Oberfläche; die Dateien darunter erzeugt das Programm selbst | Einträge nur über die Oberfläche, nicht in den Dateien. Wer das macht (Markus oder Claude im Browser), klärt Karte #4 |
+| Was verlangt ZimaOS für eine Kachel, und lädt sie das Logo aus einem privaten Repo? | Kachel über Angaben in der Startbeschreibung (`x-casaos`); Logo aus einem privaten Repo lädt die Oberfläche nicht, das Programm liefert sein Logo selbst aus | Kachel über einen `x-casaos`-Block in der Startbeschreibung (Titel, Port, Symbol als Internetadresse; Beispiel in einem anderen eigenen Programm auf dem Server). Die eigenen Programme laufen als ZimaOS-Apps (`/var/lib/casaos/apps/custom__…`, nur für Root lesbar). Das Logo lädt der Browser über die angegebene Adresse; aus einem privaten Repo geht das nicht. Nicht ausprobiert | Programm liefert sein Logo selbst aus (`/logo.svg`). Die Vorlage bringt die Startbeschreibung `docker-compose.zimaos.yml` mit, die Markus in ZimaOS installiert (Karte #2); `casaos-cli` wird nicht gebraucht |
+| Docker und Startbeschreibungen | `docker compose` steht bereit | `docker compose` ist vorhanden, scheitert aber, weil der Docker-Einstellungsordner des Benutzers von Markus nur Root gehört. Mit `DOCKER_CONFIG` auf einen eigenen Ordner läuft es. Gleiches gilt für `docker login ghcr.io` | Nur für die Testfassung nötig: `umstellen.sh` setzt `DOCKER_CONFIG=/DATA/AppData/.claude-docker` selbst und braucht ihn nur zum Holen des Bildes. Der echte Betrieb läuft über ZimaOS, die Pakete sind öffentlich, `docker login` entfällt |
 | Wie kommt eine neue Version in den echten Betrieb? | Claude stellt den Container um | Markus installiert die App über die YML-Datei in ZimaOS und stößt Updates dort selbst an (Entscheidung vom 16.11.2026). Die Pakete in der GitHub-Ablage sind öffentlich | Abschnitte 4 und 5 angepasst; `CLAUDE.md` und Karte #2 folgen dem |
-| Funktioniert der Zugang unterwegs über Netbird? | ja, über die Heimnetzadresse | Netbird läuft als Container, der Server hat die Netbird-Adresse `100.74.176.236`. Unterwegs funktioniert der Zugang laut Markus (16.11.2026) | Hinweis in `CLAUDE.md` |
-| SSH-Einstellungen | – | Anmeldung mit Schlüssel und mit Passwort erlaubt, Root-Anmeldung gesperrt. Bisher ein Schlüssel eingetragen (`markus@mac`) | Keine Änderung nötig. Anmeldung mit Passwort abzuschalten wäre sicherer, entscheidet Markus |
-| Kann Claude Apps in ZimaOS selbst anlegen und ändern? | nein, nur Markus über die Oberfläche | Ja: `casaos-cli app-management` (`list apps`, `install -f`, `apply <App> -f`, `start`, `stop`, `show local`) funktioniert als `markus` ohne Root, und die App bekommt eine Kachel. `install`, `apply`, `start` und `stop` arbeiten im Hintergrund; wer danach etwas am Container erwartet, muss darauf warten. Die Startbeschreibungen der installierten Apps (`/var/lib/casaos/apps/…`) bleiben nur für Root lesbar. Befund vom 18.11.2026 | Genutzt für die feste Testfassung (`docs/Container.md`, Abschnitt 7). Den echten Betrieb installiert und aktualisiert weiter Markus |
+| Funktioniert der Zugang unterwegs über Netbird? | ja, über die Heimnetzadresse | Netbird läuft als Container. Unterwegs funktioniert der Zugang laut Markus (16.11.2026) | Hinweis in `CLAUDE.md` |
+| Kann Claude Apps in ZimaOS selbst anlegen und ändern? | nein, nur Markus über die Oberfläche | Ja: `casaos-cli app-management` (`list apps`, `install -f`, `apply <App> -f`, `start`, `stop`, `show local`) funktioniert als Benutzer von Markus ohne Root, und die App bekommt eine Kachel. `install`, `apply`, `start` und `stop` arbeiten im Hintergrund; wer danach etwas am Container erwartet, muss darauf warten. Die Startbeschreibungen der installierten Apps (`/var/lib/casaos/apps/…`) bleiben nur für Root lesbar. Befund vom 18.11.2026 | Genutzt für die feste Testfassung (`docs/Container.md`, Abschnitt 7). Den echten Betrieb installiert und aktualisiert weiter Markus |
 | Probe-Container: starten, Protokoll lesen, entfernen | klappt | Klappt (16.11.2026, über `ssh heimserver`): Container lief als Benutzer 65534 ohne Netz, Protokoll gelesen, Container und Bild wieder entfernt, nichts zurückgeblieben | Karte abgenommen |
 
 ## 7. Die Skripte

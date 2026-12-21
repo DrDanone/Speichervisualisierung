@@ -8,13 +8,13 @@
 # Mac in ~/.ssh/heimserver_claude.pub; der private Schlüssel verlässt den Mac nie.
 #
 #   Variante B, Schlüssel am Benutzer von Markus (kein Root nötig):
-#     ssh <benutzer>@192.168.178.47 "sh -s -- einrichten '$(cat ~/.ssh/heimserver_claude.pub)'" < scripts/server/claude-zugang.sh
-#     ssh <benutzer>@192.168.178.47 'sh -s -- pruefen' < scripts/server/claude-zugang.sh
-#     ssh <benutzer>@192.168.178.47 'sh -s -- sperren' < scripts/server/claude-zugang.sh
+#     ssh <benutzer>@<server-adresse> "sh -s -- einrichten '$(cat ~/.ssh/heimserver_claude.pub)'" < scripts/server/claude-zugang.sh
+#     ssh <benutzer>@<server-adresse> 'sh -s -- pruefen' < scripts/server/claude-zugang.sh
+#     ssh <benutzer>@<server-adresse> 'sh -s -- sperren' < scripts/server/claude-zugang.sh
 #
 #   Variante A, eigener Benutzer claude (braucht Root über sudo; legt den
 #   Benutzer an, falls er fehlt, ohne Passwort, mit Gruppe docker):
-#     ssh <benutzer>@192.168.178.47 "sudo BENUTZER=claude sh -s -- einrichten '$(cat ~/.ssh/heimserver_claude.pub)'" < scripts/server/claude-zugang.sh
+#     ssh <benutzer>@<server-adresse> "sudo BENUTZER=claude sh -s -- einrichten '$(cat ~/.ssh/heimserver_claude.pub)'" < scripts/server/claude-zugang.sh
 #
 # Welche Variante gilt, entscheidet die Erkundung (docs/Serverzugang.md, Abschnitt 2).
 set -eu

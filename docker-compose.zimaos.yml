@@ -103,8 +103,8 @@ x-casaos:
   description:
     en_us: Zeigt, wie voll die Festplatten des Servers sind und welche Ordner wie viel Platz brauchen. Liest nur, ändert nichts.
     de_de: Zeigt, wie voll die Festplatten des Servers sind und welche Ordner wie viel Platz brauchen. Liest nur, ändert nichts.
-  # Das Programm liefert sein Logo selbst aus; aus einem privaten Repo kann
-  # ZimaOS es nicht laden.
+  # Das Repo ist öffentlich, ZimaOS lädt das Logo deshalb direkt von GitHub.
+  # So steht keine Serveradresse in der Datei.
   icon: https://raw.githubusercontent.com/DrDanone/Speichervisualisierung/main/logo.svg
   # Die Kachel öffnet http://<Serveradresse>:8101/
   scheme: http

@@ -47,22 +47,22 @@ Die Schritte auf dem Server stehen in `docs/Serverzugang.md`, Abschnitte 4 und 5
 | Punkt | Angabe |
 |---|---|
 | Server | Heimserver mit ZimaOS, Programme laufen als Docker-Container |
-| Adresse im Heimnetz | `192.168.178.47`; unterwegs über Netbird |
-| Erreichbarkeit von außen | NGINX auf Port 446 (443 belegt ZimaOS), Adressen unter `scheycloud.org`; wird pro Projekt entschieden |
-| Verbindung | `ssh heimserver` aus Claude Code auf dem Mac. `heimserver` ist ein Eintrag in `~/.ssh/config` auf dem Mac mit Adresse, Benutzer und Schlüssel `~/.ssh/heimserver_claude` (Anleitung: `docs/Serverzugang.md`, Abschnitt 3) |
-| Benutzer für Claude | eigener Zugang mit eigenem Schlüssel, Kennzeichnung `claude-code`, jederzeit sperrbar. Variante B: Schlüssel am Benutzer `markus` (`docs/Serverzugang.md`, Abschnitt 2) |
+| Adresse im Heimnetz | feste Adresse, steht nur im Eintrag `heimserver` in `~/.ssh/config` auf dem Mac, nicht im Repo; unterwegs über Netbird |
+| Erreichbarkeit von außen | über NGINX möglich, wird pro Projekt entschieden; Einzelheiten stehen nicht im Repo |
+| Verbindung | `ssh heimserver` aus Claude Code auf dem Mac. `heimserver` ist ein Eintrag in `~/.ssh/config` auf dem Mac mit Adresse, Benutzer und Schlüssel (Anleitung: `docs/Serverzugang.md`, Abschnitt 3) |
+| Benutzer für Claude | eigener Zugang mit eigenem Schlüssel, Kennzeichnung `claude-code`, jederzeit sperrbar. Variante B: Schlüssel am Benutzer von Markus (`docs/Serverzugang.md`, Abschnitt 2) |
 | Ordnerschema | ein Datenordner pro Projekt (`/DATA/AppData/<kurzname>`) und einer für die Testfassung (`/DATA/AppData/<kurzname>-test`), jeweils mit Unterordner `daten`; Pfad am 16.11.2026 bestätigt |
 | Skripte für den Server | `scripts/server/`: Erkunden, Zugang einrichten und sperren, Probe-Container (`docs/Serverzugang.md`, Abschnitt 7) |
 | Container | `<kurzname>` (echter Betrieb) und `<kurzname>-test` (Testfassung, feste App in ZimaOS mit Kachel); im Container hört das Programm immer auf Port 8080 |
 | Startbeschreibungen | `docker-compose.zimaos.yml` (echter Betrieb, Markus installiert sie in ZimaOS als eigene App), `scripts/server/testfassung/docker-compose.yml` (Testfassung, Claude installiert sie und stellt sie mit `umstellen.sh pr-<Nummer>` um) und `docker-compose.test.yml` (nur Start-Test der automatischen Prüfung) |
 | Bild | `ghcr.io/drdanone/<kurzname>`, öffentlich abrufbar: `pr-<Nummer>` für die Testfassung, `vX.Y.Z` für den echten Betrieb. Nichts Vertrauliches hineinbauen |
-| Benutzer im Container | `user: "999:1000"` (Benutzer `markus`, Gruppe `samba`); Docker-Konfiguration für Claude: `DOCKER_CONFIG=/DATA/AppData/.claude-docker` |
+| Benutzer im Container | `user: "999:1000"` (Benutzer von Markus und seine Gruppe); Docker-Konfiguration für Claude: `DOCKER_CONFIG=/DATA/AppData/.claude-docker` |
 | Zugangsdaten | nur in einer Datei auf dem Server, nie im Repo. Claude legt sie mit Platzhaltern an, Markus trägt die Werte selbst ein |
 | Datensicherung | über Markus' eigene Backupstrategie; Claude sichert nichts zusätzlich |
 
 **Zugriffsregel:** Auf die Container dieses Projekts hat Claude vollen Zugriff. Bei allem anderen auf dem Server fragt Claude vorher und nennt immer den Grund, warum der Zugriff nötig ist. Das ist eine Regel, an die Claude sich hält, keine technische Sperre.
 
-Passwörter und Schlüssel stehen nie in dieser Datei.
+Passwörter und Schlüssel stehen nie in dieser Datei. Das Repo ist öffentlich: Adressen, Plattennamen und -größen, belegte Ports und andere Einzelheiten vom Server gehören nicht ins Repo, in Issues oder Pull Requests, sondern nur in die Einstellungsdatei auf dem Server. Beispiele im Repo nehmen Platzhalter wie `<server-adresse>` oder `/media/Platte1`.
 
 ## Projektspezifisch
 
