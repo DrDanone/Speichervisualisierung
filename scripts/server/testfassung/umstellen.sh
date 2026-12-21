@@ -129,4 +129,4 @@ if [ -f "$ORDNER/grundstand.sh" ]; then
     fi
     printf '%s\n' "$ausgabe" | sed 's/^/  /'
 fi
-echo "Fertig: http://192.168.178.47:$PORT zeigt jetzt $FASSUNG."
+echo "Fertig: Port $PORT zeigt jetzt $FASSUNG."

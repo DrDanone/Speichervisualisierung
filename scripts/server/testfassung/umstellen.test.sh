@@ -101,7 +101,7 @@ done
 
 # Umstellen auf einen Pull Request; Name, Bild und Port kommen aus der Startbeschreibung.
 anlegen pr
-erwarte "Umstellen auf pr-12 klappt und nennt den Port der Testfassung" 0 "192.168.178.47:$TEST_PORT zeigt jetzt pr-12" -- lauf pr pr-12
+erwarte "Umstellen auf pr-12 klappt und nennt den Port der Testfassung" 0 "Port $TEST_PORT zeigt jetzt pr-12" -- lauf pr pr-12
 grep -q "^    image: ghcr.io/drdanone/$KURZNAME:pr-12\$" "$arbeit/pr/docker-compose.yml" \
   || fehler "Startbeschreibung zeigt nicht auf pr-12" "$(grep image: "$arbeit/pr/docker-compose.yml")"
 [ "$(grep -c '^    image:' "$arbeit/pr/docker-compose.yml")" -eq 1 ] \
