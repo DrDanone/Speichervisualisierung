@@ -38,41 +38,54 @@ services:
       # wo liegt, steht in docs/Spezifikation.md, Abschnitt 2. Ohne
       # create_host_path legt Docker keinen fehlenden Ordner selbst an
       # (als Administrator), sondern der Container startet nicht.
-      # Speicher (exFAT, 10 TB)
+      # recursive: readonly schützt auch alles, was in einem Ordner
+      # eingehängt ist; kann der Server das nicht, startet der Container nicht.
+      # Speicher
       - type: bind
         source: /media/Speicher
         target: /platten/speicher
         read_only: true
         bind:
           create_host_path: false
-      # Laufwerk (btrfs, 4 TB)
+          recursive: readonly
+      # Laufwerk
       - type: bind
         source: /media/Laufwerk
         target: /platten/laufwerk
         read_only: true
         bind:
           create_host_path: false
-      # Backup (btrfs, 3 TB)
+          recursive: readonly
+      # Backup
       - type: bind
         source: /media/Backup
         target: /platten/backup
         read_only: true
         bind:
           create_host_path: false
-      # SSD2 (btrfs, 512 GB)
+          recursive: readonly
+      # SSD2
       - type: bind
         source: /media/SSD2
         target: /platten/ssd2
         read_only: true
         bind:
           create_host_path: false
-      # ZimaOS-HD, die Systemplatte (ext4, 970 GB)
+          recursive: readonly
+      # ZimaOS-HD, die Systemplatte
       - type: bind
         source: /DATA
         target: /platten/zimaos-hd
         read_only: true
         bind:
           create_host_path: false
+          # Unter /DATA/.media hängen die vier anderen Platten noch einmal.
+          # "disabled" nimmt sie gar nicht mit: Im Container ist
+          # /platten/zimaos-hd/.media leer. So kann auch bei einem älteren
+          # Docker nichts über diesen Weg geschrieben werden, und nichts
+          # wird doppelt gezählt. Kennt der Server die Angabe nicht, startet
+          # der Container nicht (das ist gewollt).
+          recursive: disabled
 
 # Angaben für die Kachel in der ZimaOS-Übersicht.
 x-casaos:
@@ -92,7 +105,7 @@ x-casaos:
     de_de: Zeigt, wie voll die Festplatten des Servers sind und welche Ordner wie viel Platz brauchen. Liest nur, ändert nichts.
   # Das Programm liefert sein Logo selbst aus; aus einem privaten Repo kann
   # ZimaOS es nicht laden.
-  icon: http://192.168.178.47:8101/logo.svg
+  icon: https://raw.githubusercontent.com/DrDanone/Speichervisualisierung/main/logo.svg
   # Die Kachel öffnet http://<Serveradresse>:8101/
   scheme: http
   port_map: "8101"

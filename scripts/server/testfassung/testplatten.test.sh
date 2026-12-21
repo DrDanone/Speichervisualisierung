@@ -106,6 +106,27 @@ else
     ok "fremde Inhalte führen zum Abbruch, ohne etwas anzulegen"
 fi
 
+# Fall 4b: Bricht das Anlegen mittendrin ab, gilt der Ordner danach nicht als fertig.
+abbruch="$arbeit/abbruch"
+falsch="$arbeit/falsch-bin"
+mkdir "$falsch"
+printf '#!/bin/sh\nexit 1\n' > "$falsch/fallocate"
+chmod +x "$falsch/fallocate"
+code=0
+PATH="$falsch:$PATH" sh "$quelle/testplatten.sh" "$abbruch" > /dev/null 2>&1 || code=$?
+if [ "$code" -eq 0 ] || [ -f "$abbruch/.testplatten" ]; then
+    fehler "Abbruch mittendrin setzt keine Marke (Code $code)" ""
+else
+    ok "Abbruch mittendrin setzt keine Marke"
+fi
+code=0
+ausgabe=$(sh "$quelle/testplatten.sh" "$abbruch" 2>&1) || code=$?
+if [ "$code" -ne 1 ] || printf '%s' "$ausgabe" | grep -q "nichts zu tun"; then
+    fehler "nach einem Abbruch kein „nichts zu tun“ (Code $code)" "$ausgabe"
+else
+    ok "nach einem Abbruch kein „nichts zu tun“"
+fi
+
 # Fall 5: Ein leerer, vorhandener Ordner ist erlaubt.
 leer="$arbeit/leer"
 mkdir "$leer"
