@@ -1,7 +1,7 @@
 #!/bin/sh
 # Legt die zwei Testplatten für die Testfassung an: Ordner mit lauter
 # ausgedachten Dateien, an denen sich das Einlesen und die Anzeige prüfen
-# lassen (Karte 4, #4). Läuft einmal auf dem Server:
+# lassen (Karte 2, #4). Läuft einmal auf dem Server:
 #   ssh heimserver 'sh /DATA/AppData/speichervisualisierung-test/testplatten.sh /DATA/AppData/speichervisualisierung-test/testplatten'
 #
 # Es legt nur unterhalb des angegebenen Ordners etwas an und löscht nichts.
@@ -67,14 +67,14 @@ if [ -d "$ORDNER" ]; then
     fi
 fi
 
-MB=1
+KLEIN=1
 if [ -z "${TESTPLATTEN_KLEIN:-}" ]; then
-    MB=0
+    KLEIN=0
 fi
 
 # groesse <Megabyte>: bei TESTPLATTEN_KLEIN immer 1.
 groesse() {
-    if [ "$MB" -eq 1 ]; then echo 1; else echo "$1"; fi
+    if [ "$KLEIN" -eq 1 ]; then echo 1; else echo "$1"; fi
 }
 
 # gross <Datei> <Megabyte>: legt eine Datei an, deren Platz wirklich belegt ist.
@@ -93,7 +93,6 @@ klein() {
 }
 
 mkdir -p "$ORDNER"
-: > "$ORDNER/$MARKE"
 
 echo "» Testplatte 1 …"
 P1="$ORDNER/platte1"
@@ -147,4 +146,7 @@ while [ "$i" -le 300 ]; do
     i=$((i + 1))
 done
 
+# Die Marke zuletzt: Bricht das Skript vorher ab, fehlt sie, und der nächste
+# Aufruf meldet klar, dass schon etwas liegt, statt halbe Daten als fertig zu werten.
+: > "$ORDNER/$MARKE"
 echo "Fertig: Testplatten in $ORDNER angelegt (platte1, platte2)."

@@ -5,5 +5,3 @@
 !internal/
 !web/
 !go.mod
-!go.sum
-!logo.svg

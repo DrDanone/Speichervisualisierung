@@ -145,6 +145,8 @@ Aus dem Chat ist der Server nicht erreichbar. Diese Punkte prüft Claude in Clau
 | Kommt ZimaOS mit der Zugangsdaten-Datei unter festem Pfad (`env_file`) und mit `cap_drop` und `security_opt` zurecht? | ja | Ja: Die Testfassung des Squashplaners ist mit genau diesen Angaben und einem `x-casaos`-Block per `casaos-cli app-management install` als App installiert. Der Container läuft als `999:1000`, ohne Sonderrechte, mit allen Angaben aus der `.env`, und hat eine Kachel. Bestätigt am 18.11.2026 |
 | Zeigt die Kachel das Logo, wenn es als SVG vom Programm selbst kommt (`http://192.168.178.47:<Port>/logo.svg`)? | ja | Offen, wird in Karte #5 (Probeprojekt) geklärt: erst möglich, wenn Markus die Datei in ZimaOS installiert |
 | Holt der Server ein öffentliches Bild aus der GitHub-Ablage ohne Anmeldung und startet die Testfassung? | ja | Ja: Das Bild `pr-10` wurde ohne Anmeldung geholt, der Container meldet „healthy“, Seite und `/logo.svg` antworten auf Port 9100. Bestätigt am 16.11.2026 |
+| Kennt der Docker auf dem Server die Angabe `bind.recursive` (Docker 25 oder neuer, Kernel 5.12 oder neuer)? Nachsehen mit `docker version`, `docker compose version`, `uname -r` | ja; sonst startet `docker-compose.zimaos.yml` nicht, was gewollt ist | Offen, aus dem Chat nicht prüfbar: wird in Claude Code auf dem Server nachgesehen und hier eingetragen, bevor Markus die App installiert |
+| Sind die Platten im echten Container wirklich schreibgeschützt, auch `/platten/zimaos-hd/.media`? | ja | Offen: Nach der ersten Installation und bei jeder „Version freigeben“ im echten Container `/speicher schreibprobe` für jede `/platten/…` ausführen. Sie muss überall „schreibgeschützt“ melden; `/platten/zimaos-hd/.media` ist dort leer |
 
 ## 10. Auf dem Mac prüfen
 
