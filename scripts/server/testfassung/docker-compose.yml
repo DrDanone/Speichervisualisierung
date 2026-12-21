@@ -66,7 +66,7 @@ x-casaos:
     en_us: Zeigt den Stand des Pull Requests, der gerade abgenommen wird. Nur Testdaten.
     de_de: Zeigt den Stand des Pull Requests, der gerade abgenommen wird. Nur Testdaten.
   # Das Programm liefert sein Logo selbst aus (docs/Container.md, Abschnitt 2).
-  icon: http://192.168.178.47:9101/logo.svg
+  icon: https://raw.githubusercontent.com/DrDanone/Speichervisualisierung/main/logo.svg
   scheme: http
   port_map: "9101"
   index: /

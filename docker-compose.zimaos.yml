@@ -40,7 +40,7 @@ services:
       # (als Administrator), sondern der Container startet nicht.
       # recursive: readonly schützt auch alles, was in einem Ordner
       # eingehängt ist; kann der Server das nicht, startet der Container nicht.
-      # Speicher (exFAT, 10 TB)
+      # Speicher
       - type: bind
         source: /media/Speicher
         target: /platten/speicher
@@ -48,7 +48,7 @@ services:
         bind:
           create_host_path: false
           recursive: readonly
-      # Laufwerk (btrfs, 4 TB)
+      # Laufwerk
       - type: bind
         source: /media/Laufwerk
         target: /platten/laufwerk
@@ -56,7 +56,7 @@ services:
         bind:
           create_host_path: false
           recursive: readonly
-      # Backup (btrfs, 3 TB)
+      # Backup
       - type: bind
         source: /media/Backup
         target: /platten/backup
@@ -64,7 +64,7 @@ services:
         bind:
           create_host_path: false
           recursive: readonly
-      # SSD2 (btrfs, 512 GB)
+      # SSD2
       - type: bind
         source: /media/SSD2
         target: /platten/ssd2
@@ -72,7 +72,7 @@ services:
         bind:
           create_host_path: false
           recursive: readonly
-      # ZimaOS-HD, die Systemplatte (ext4, 970 GB)
+      # ZimaOS-HD, die Systemplatte
       - type: bind
         source: /DATA
         target: /platten/zimaos-hd
@@ -105,7 +105,7 @@ x-casaos:
     de_de: Zeigt, wie voll die Festplatten des Servers sind und welche Ordner wie viel Platz brauchen. Liest nur, ändert nichts.
   # Das Programm liefert sein Logo selbst aus; aus einem privaten Repo kann
   # ZimaOS es nicht laden.
-  icon: http://192.168.178.47:8101/logo.svg
+  icon: https://raw.githubusercontent.com/DrDanone/Speichervisualisierung/main/logo.svg
   # Die Kachel öffnet http://<Serveradresse>:8101/
   scheme: http
   port_map: "8101"

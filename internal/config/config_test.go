@@ -80,11 +80,11 @@ func TestParseDisksBehaeltGueltigeEintraegeBeiFehlern(t *testing.T) {
 }
 
 func TestParseShares(t *testing.T) {
-	shares, err := ParseShares("/platten/hdd1=smb://192.168.178.47/HDD1;/platten/hdd2=smb://192.168.178.47/HDD2")
+	shares, err := ParseShares("/platten/hdd1=smb://server/HDD1;/platten/hdd2=smb://server/HDD2")
 	if err != nil {
 		t.Fatalf("unerwarteter Fehler: %v", err)
 	}
-	if shares["/platten/hdd1"] != "smb://192.168.178.47/HDD1" || len(shares) != 2 {
+	if shares["/platten/hdd1"] != "smb://server/HDD1" || len(shares) != 2 {
 		t.Errorf("unerwartetes Ergebnis: %+v", shares)
 	}
 }
