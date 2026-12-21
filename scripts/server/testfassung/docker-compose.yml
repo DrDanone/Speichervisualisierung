@@ -50,8 +50,9 @@ x-casaos:
   description:
     en_us: Zeigt den Stand des Pull Requests, der gerade abgenommen wird. Nur Testdaten.
     de_de: Zeigt den Stand des Pull Requests, der gerade abgenommen wird. Nur Testdaten.
-  # Das Programm liefert sein Logo selbst aus (docs/Container.md, Abschnitt 2).
-  icon: http://192.168.178.47:9101/logo.svg
+  # Das Repo ist öffentlich, ZimaOS lädt das Logo deshalb direkt von GitHub.
+  # So steht keine Serveradresse in der Datei.
+  icon: https://raw.githubusercontent.com/DrDanone/Speichervisualisierung/main/logo.svg
   scheme: http
   port_map: "9101"
   index: /

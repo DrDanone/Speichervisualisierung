@@ -4,7 +4,7 @@
 # Ports, NGINX, ZimaOS-Kacheln, Ablageort für Daten, Netbird.
 #
 # Aufruf vom Mac aus (Claude Code), mit dem bestehenden Zugang von Markus:
-#   ssh <benutzer>@192.168.178.47 'sh -s' < scripts/server/erkunden.sh
+#   ssh <benutzer>@<server-adresse> 'sh -s' < scripts/server/erkunden.sh
 #
 # Das Skript liest nur. Fehlt ein Werkzeug, steht das in der Ausgabe, das
 # Skript läuft weiter. Werte, die nach Geheimnissen aussehen (Passwörter,

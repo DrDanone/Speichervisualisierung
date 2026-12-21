@@ -36,7 +36,7 @@ Egal in welcher Programmiersprache das Programm geschrieben ist:
 - Der Container läuft **ohne Administratorrechte**: als der Benutzer, dem der Datenordner auf dem Server gehört, ohne Sonderrechte.
 - Der Container **startet nach einem Neustart des Servers von selbst** wieder (`restart: unless-stopped`).
 - Der Container hat eine **Selbstprüfung** (`HEALTHCHECK` im `Dockerfile`), an der Docker erkennt, ob das Programm gesund ist.
-- Das Programm liefert sein **Logo unter `/logo.svg`** aus. Die Kachel in ZimaOS lädt es von dort, weil sie es aus einem privaten Repo nicht laden kann.
+- Das Programm liefert sein **Logo unter `/logo.svg`** aus. Die Kachel in ZimaOS lädt es in diesem Projekt direkt aus dem öffentlichen Repo (`raw.githubusercontent.com`), damit keine Serveradresse in den Startbeschreibungen steht.
 - Daten liegen im Container unter **`/daten`**. Auf dem Server ist das der Unterordner `daten` im Datenordner des Projekts.
 - **Zugangsdaten** kommen nur über die Datei `.env` auf dem Server in den Container, nie über das Repo oder den Bau.
 - Der gebaute Container ist in der GitHub-Ablage **öffentlich abrufbar** (Abschnitt 4). Er enthält deshalb nur das Programm, nie Zugangsdaten oder echte Daten.
@@ -54,7 +54,7 @@ Ein Projekt hat genau einen Kurznamen in Kleinbuchstaben. Daraus ergibt sich all
 | Container | `<kurzname>` | `<kurzname>-test` |
 | Datenordner auf dem Server | `/DATA/AppData/<kurzname>` | `/DATA/AppData/<kurzname>-test` |
 | Port auf dem Server | der nächste freie ab 8100 | derselbe plus 1000 |
-| Erreichbar unter | `http://192.168.178.47:<Port>`, auf Wunsch zusätzlich `<kurzname>.scheycloud.org` | nur `http://192.168.178.47:<Port>` |
+| Erreichbar unter | `http://<server-adresse>:<Port>`, auf Wunsch zusätzlich eine eigene Adresse über NGINX | nur `http://<server-adresse>:<Port>` |
 
 Die Vorlage selbst trägt den Kurznamen `projekt-vorlage` mit den Ports 8100 und 9100. Die automatische Prüfung bricht ab, wenn die Namen in den Startbeschreibungen nicht zum Repo passen. So kann ein neues Projekt nicht versehentlich Container, Datenordner oder Bild eines anderen verwenden.
 
@@ -76,9 +76,9 @@ Claude ersetzt den Kurznamen der Vorlage und trägt die Werte des Projekts ein:
 
 | Datei | Was |
 |---|---|
-| `docker-compose.zimaos.yml` | Kurzname (oben, Dienst, Bild, Container, Ordner, `main`), Port (`published`, `port_map`, Adresse des Logos), Titel und Beschreibung der Kachel, Benutzer |
+| `docker-compose.zimaos.yml` | Kurzname (oben, Dienst, Bild, Container, Ordner, `main`), Port (`published`, `port_map`), Adresse des Logos, Titel und Beschreibung der Kachel, Benutzer |
 | `docker-compose.test.yml` | Kurzname (oben, Bild, Container, Kommentar), Port, Benutzer |
-| `scripts/server/testfassung/docker-compose.yml` | Kurzname (oben, Dienst, Bild, Container, Ordner, `main`), Port der Testfassung (`published`, `port_map`, Adresse des Logos), Titel der Kachel, Benutzer |
+| `scripts/server/testfassung/docker-compose.yml` | Kurzname (oben, Dienst, Bild, Container, Ordner, `main`), Port der Testfassung (`published`, `port_map`), Adresse des Logos, Titel der Kachel, Benutzer |
 | `scripts/server/testfassung/grundstand.sh` | Nur bei Bedarf neu anlegen: Beispieldaten oder ein Konto für die Testfassung (Abschnitt 7) |
 | `CLAUDE.md`, Abschnitt „Projektspezifisch“ | Kurzname, Ports, Programmiersprache, Testbefehl |
 
@@ -107,7 +107,7 @@ Ort: Claude Code, über `ssh heimserver`. Die Fassung `pr-<Nummer>` liegt in der
 ssh heimserver 'sh /DATA/AppData/<kurzname>-test/umstellen.sh pr-<Nummer>'
 ```
 
-Das Skript holt das Bild, hält den Container an und entfernt ihn (die Daten liegen außerhalb), legt die bisherigen Daten als `daten.vorher` ab (ein Stand davor wird gelöscht), stellt die App in ZimaOS mit `casaos-cli` auf die neue Fassung um (gibt es die App dort noch nicht, installiert es sie), wartet, bis sie gesund ist, und legt den Grundstand an. Es prüft dabei die Kennung des Bildes: Läuft der Container noch mit einem anderen Stand als dem eben geholten, bricht es ab und meldet das, statt „Fertig“ zu sagen. Das ist wichtig, weil `pr-<Nummer>` nach jedem Review-Durchgang überschrieben wird. Jede Fassung beginnt so mit frischen Daten und erbt nichts von einem anderen Zweig. Die `.env` bleibt unverändert. Erlaubt sind nur `pr-<Nummer>` und `vX.Y.Z`. Name, Bild und Port liest das Skript aus der Startbeschreibung neben sich; es braucht pro Projekt keine Anpassung. Danach die Adresse `http://192.168.178.47:<Port der Testfassung>` in den Pull Request schreiben. Unten auf der Seite oder in der Kachel sollte das Programm zeigen, welche Fassung läuft.
+Das Skript holt das Bild, hält den Container an und entfernt ihn (die Daten liegen außerhalb), legt die bisherigen Daten als `daten.vorher` ab (ein Stand davor wird gelöscht), stellt die App in ZimaOS mit `casaos-cli` auf die neue Fassung um (gibt es die App dort noch nicht, installiert es sie), wartet, bis sie gesund ist, und legt den Grundstand an. Es prüft dabei die Kennung des Bildes: Läuft der Container noch mit einem anderen Stand als dem eben geholten, bricht es ab und meldet das, statt „Fertig“ zu sagen. Das ist wichtig, weil `pr-<Nummer>` nach jedem Review-Durchgang überschrieben wird. Jede Fassung beginnt so mit frischen Daten und erbt nichts von einem anderen Zweig. Die `.env` bleibt unverändert. Erlaubt sind nur `pr-<Nummer>` und `vX.Y.Z`. Name, Bild und Port liest das Skript aus der Startbeschreibung neben sich; es braucht pro Projekt keine Anpassung. Danach in den Pull Request schreiben, dass die Kachel der Testfassung in ZimaOS (Port der Testfassung) den neuen Stand zeigt; die Serveradresse gehört nicht in den Pull Request. Unten auf der Seite oder in der Kachel sollte das Programm zeigen, welche Fassung läuft.
 
 **Grundstand:** Braucht das Programm zum Testen ein Konto oder Beispieldaten, bekommt das Projekt eine Datei `scripts/server/testfassung/grundstand.sh`. `umstellen.sh` ruft sie auf, sobald der Container gesund ist, mit dem Namen des Containers als Argument (zum Beispiel `docker exec -i "$1" …`). Scheitert sie, meldet das Skript einen Fehler. `grundstand.sh` gibt nie Passwörter oder andere Zugangsdaten aus, denn das Skript zeigt ihre Ausgabe vollständig an und Geheimnisse gehören in keine Protokollausgabe (`SECURITY.md`). Konten mit Passwort legt das Programm am besten selbst aus Angaben in der `.env` an, die Markus einmal einträgt. Ein zweiter Faktor oder ähnliche Hürden lassen sich in der Testfassung über die `.env` abschalten, nie im echten Betrieb. Nur Testdaten verwenden; echte Daten nur, wenn Markus das im Einzelfall wünscht.
 
@@ -139,10 +139,10 @@ Aus dem Chat ist der Server nicht erreichbar. Diese Punkte prüft Claude in Clau
 
 | Frage | Annahme | Befund |
 |---|---|---|
-| Welche Nummern hat der Benutzer `markus` (für `user:`)? | `1000:1000` | Nicht richtig: `markus` hat Benutzernummer 999 und Gruppe 1000 (`samba`). In beiden Startbeschreibungen steht jetzt `999:1000`. Bestätigt am 16.11.2026 |
-| Nimmt ZimaOS `docker-compose.zimaos.yml` beim Installieren als eigene App an (Aufbau des Blocks `x-casaos`, Vergleich mit `/DATA/AppData/squash-app/docker-compose.zimaos.yml`)? | ja | Offen, wird in Karte #5 (Probeprojekt) geklärt: erst möglich, wenn Markus die Datei in ZimaOS installiert |
-| Kommt ZimaOS mit der Zugangsdaten-Datei unter festem Pfad (`env_file`) und mit `cap_drop` und `security_opt` zurecht? | ja | Ja: Die Testfassung des Squashplaners ist mit genau diesen Angaben und einem `x-casaos`-Block per `casaos-cli app-management install` als App installiert. Der Container läuft als `999:1000`, ohne Sonderrechte, mit allen Angaben aus der `.env`, und hat eine Kachel. Bestätigt am 18.11.2026 |
-| Zeigt die Kachel das Logo, wenn es als SVG vom Programm selbst kommt (`http://192.168.178.47:<Port>/logo.svg`)? | ja | Offen, wird in Karte #5 (Probeprojekt) geklärt: erst möglich, wenn Markus die Datei in ZimaOS installiert |
+| Welche Nummern hat der Benutzer von Markus (für `user:`)? | `1000:1000` | Nicht richtig: Benutzernummer 999 und Gruppe 1000. In beiden Startbeschreibungen steht jetzt `999:1000`. Bestätigt am 16.11.2026 |
+| Nimmt ZimaOS `docker-compose.zimaos.yml` beim Installieren als eigene App an (Aufbau des Blocks `x-casaos`, Vergleich mit einem anderen eigenen Programm auf dem Server)? | ja | Offen, wird in Karte #5 (Probeprojekt) geklärt: erst möglich, wenn Markus die Datei in ZimaOS installiert |
+| Kommt ZimaOS mit der Zugangsdaten-Datei unter festem Pfad (`env_file`) und mit `cap_drop` und `security_opt` zurecht? | ja | Ja: Die Testfassung eines anderen eigenen Programms ist mit genau diesen Angaben und einem `x-casaos`-Block per `casaos-cli app-management install` als App installiert. Der Container läuft als `999:1000`, ohne Sonderrechte, mit allen Angaben aus der `.env`, und hat eine Kachel. Bestätigt am 18.11.2026 |
+| Zeigt die Kachel das Logo, wenn es als SVG aus dem öffentlichen Repo kommt (`raw.githubusercontent.com/…/logo.svg`)? | ja | Offen, wird in Karte #5 (Probeprojekt) geklärt: erst möglich, wenn Markus die Datei in ZimaOS installiert |
 | Holt der Server ein öffentliches Bild aus der GitHub-Ablage ohne Anmeldung und startet die Testfassung? | ja | Ja: Das Bild `pr-10` wurde ohne Anmeldung geholt, der Container meldet „healthy“, Seite und `/logo.svg` antworten auf Port 9100. Bestätigt am 16.11.2026 |
 
 ## 10. Auf dem Mac prüfen
