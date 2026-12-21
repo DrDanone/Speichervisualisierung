@@ -31,7 +31,7 @@ RUN CGO_ENABLED=0 go build -trimpath \
 # Start-Test (scripts/container/pruefen.sh) im Container `id` und `sh`
 # aufruft. Es hat keine Paketverwaltung, deshalb entfällt das Einspielen
 # von Sicherheitsupdates des Grundsystems; der Bau-Stoff bleibt in Stufe 1.
-FROM busybox:1.38.0@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4
+FROM busybox:1.38.0@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5
 
 COPY --from=bau /speicher /speicher
 
