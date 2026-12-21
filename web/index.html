@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Speicher</title>
+    <link rel="icon" href="/logo.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/style.css">
+    <script src="/app.js" defer></script>
+  </head>
+  <body>
+    <main>
+      <img src="/logo.svg" alt="Logo: Ringgrafik" width="96" height="96">
+      <h1>Speicher</h1>
+      {{if .Problems}}
+      <section class="problems" role="alert">
+        <h2>Die Einstellungen sind nicht in Ordnung</h2>
+        <ul>
+          {{range .Problems}}<li>{{.}}</li>
+          {{end}}
+        </ul>
+      </section>
+      {{else}}
+      <p>Noch keine Daten eingelesen.</p>
+      {{end}}
+    </main>
+    <footer>Fassung {{.Version}}</footer>
+  </body>
+</html>

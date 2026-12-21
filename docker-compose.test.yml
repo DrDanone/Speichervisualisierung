@@ -28,5 +28,19 @@ services:
     # Zugangsdaten und Einstellungen; die Datei liegt nur auf dem Server.
     env_file:
       - .env
+    environment:
+      # Ersetzt die Angabe aus der .env: Der Start-Test hat nur diese eine Platte.
+      PLATTEN: "test=Testplatte=/platten/test"
     volumes:
       - ./daten:/daten
+      # Eine leere Platte nur zum Lesen. Ein Docker-Speicher statt eines
+      # Ordners aus dem Repo, weil der Start-Test nur diese Datei in einen
+      # Wegwerf-Ordner kopiert. Die Schreibprobe in
+      # scripts/container/projekt.sh prüft, dass hier nichts zu schreiben ist.
+      - type: volume
+        source: testplatte
+        target: /platten/test
+        read_only: true
+
+volumes:
+  testplatte: {}

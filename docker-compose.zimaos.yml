@@ -33,6 +33,59 @@ services:
       - type: bind
         source: /DATA/AppData/speichervisualisierung/daten
         target: /daten
+      # Die Festplatten des Servers, alle nur zum Lesen (read_only): Das
+      # Programm kann nichts ändern, löschen oder verschieben. Welche Platte
+      # wo liegt, steht in docs/Spezifikation.md, Abschnitt 2. Ohne
+      # create_host_path legt Docker keinen fehlenden Ordner selbst an
+      # (als Administrator), sondern der Container startet nicht.
+      # recursive: readonly schützt auch alles, was in einem Ordner
+      # eingehängt ist; kann der Server das nicht, startet der Container nicht.
+      # Speicher
+      - type: bind
+        source: /media/Speicher
+        target: /platten/speicher
+        read_only: true
+        bind:
+          create_host_path: false
+          recursive: readonly
+      # Laufwerk
+      - type: bind
+        source: /media/Laufwerk
+        target: /platten/laufwerk
+        read_only: true
+        bind:
+          create_host_path: false
+          recursive: readonly
+      # Backup
+      - type: bind
+        source: /media/Backup
+        target: /platten/backup
+        read_only: true
+        bind:
+          create_host_path: false
+          recursive: readonly
+      # SSD2
+      - type: bind
+        source: /media/SSD2
+        target: /platten/ssd2
+        read_only: true
+        bind:
+          create_host_path: false
+          recursive: readonly
+      # ZimaOS-HD, die Systemplatte
+      - type: bind
+        source: /DATA
+        target: /platten/zimaos-hd
+        read_only: true
+        bind:
+          create_host_path: false
+          # Unter /DATA/.media hängen die vier anderen Platten noch einmal.
+          # "disabled" nimmt sie gar nicht mit: Im Container ist
+          # /platten/zimaos-hd/.media leer. So kann auch bei einem älteren
+          # Docker nichts über diesen Weg geschrieben werden, und nichts
+          # wird doppelt gezählt. Kennt der Server die Angabe nicht, startet
+          # der Container nicht (das ist gewollt).
+          recursive: disabled
 
 # Angaben für die Kachel in der ZimaOS-Übersicht.
 x-casaos:

@@ -6,6 +6,12 @@ Hier steht pro Version, was neu ist, was behoben wurde und was sich geändert ha
 
 ### Neu
 
+- Grundgerüst des Programms in Go: Startseite „Speicher“ mit Logo, Hinweis „Noch keine Daten eingelesen.“ und der laufenden Fassung unten, dazu `/healthz` für die Selbstprüfung. Fehlerhafte Einstellungen führen nicht zum Absturz, sondern stehen auf der Startseite und im Protokoll.
+- Einstellungen über Umgebungsvariablen (`PLATTEN`, `FREIGABEN`, `EINLESEN_UM`, `TZ`, …), erklärt in `.env.example`.
+- Der Container bindet die Festplatten des Servers nur lesend ein. Der Start-Test prüft mit einer Schreibprobe, dass der Container auf sie wirklich nicht schreiben kann.
+- Die Testfassung sieht nur Testdaten: zwei ausgedachte Platten, die `scripts/server/testfassung/testplatten.sh` einmal auf dem Server anlegt (verschachtelte Ordner, Sonderzeichen in Namen, 2000 kleine Dateien, große Dateien, Verknüpfungen, ein gesperrter Ordner).
+- Jede Antwort des Programms trägt Schutz-Kopfzeilen (`Content-Security-Policy`, `X-Content-Type-Options`).
+- Die automatische Prüfung hat einen neuen Teil „Go: Tests und Stil“.
 - Jedes Projekt legt in `scripts/container/projekt.sh` fest, welche Seiten der Start-Test abruft und was er zusätzlich prüft. So passt der Start-Test auch zu Programmen, deren Startseite eine Anmeldung verlangt.
 - Die automatische Prüfung sucht im gebauten Container nach bekannten Sicherheitslücken und ist ab einer behebbaren Lücke der Schwere „hoch“ oder „kritisch“ rot.
 - Wöchentliche Sicherheitsprüfung: GitHub prüft jeden Montag den Container der neuesten Version erneut und meldet neue Lücken. Kann GitHub die neueste Version wegen einer Störung nicht nachschlagen, ist der Lauf rot statt grün.
@@ -15,6 +21,7 @@ Hier steht pro Version, was neu ist, was behoben wurde und was sich geändert ha
 
 ### Geändert
 
+- Der Start-Test gibt dem Bau die Fassung mit (`pr-<Nummer>` oder `vX.Y.Z`, sonst `lokal`), damit das Programm sie zeigen kann. Das ändert `scripts/container/pruefen.sh` aus der Vorlage.
 - Das Repo ist öffentlich. Adresse des Servers, Plattennamen und -größen, belegte Ports und Namen anderer Programme auf dem Server stehen deshalb nicht mehr in den Unterlagen, sondern nur noch auf dem Server. Das Logo der Kachel kommt jetzt direkt aus dem Repo.
 - Die Testfassung ist eine feste App in ZimaOS mit eigener Kachel. Claude stellt sie für jede Abnahme mit `scripts/server/testfassung/umstellen.sh` auf den Pull Request um; Konto und Beispieldaten legt ein optionaler Grundstand an. Sie wird bei „Version freigeben“ nicht mehr abgeräumt (`docs/Container.md`, Abschnitt 7). Erprobt im Squashplaner. Beim ersten Mal in einem neuen Projekt installiert `umstellen.sh` die App selbst, und es meldet nicht mehr „Fertig“, wenn noch ein älterer Stand des Pull Requests läuft.
 

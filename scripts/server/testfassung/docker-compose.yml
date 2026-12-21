@@ -33,6 +33,21 @@ services:
       - type: bind
         source: /DATA/AppData/speichervisualisierung-test/daten
         target: /daten
+      # Nur Testdaten, nie die echten Festplatten (Entscheidung von Markus,
+      # 18.12.2026): zwei kleine Ordner auf der Systemplatte, nur zum Lesen.
+      # Angelegt werden sie einmal mit testplatten.sh.
+      - type: bind
+        source: /DATA/AppData/speichervisualisierung-test/testplatten/platte1
+        target: /platten/test1
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /DATA/AppData/speichervisualisierung-test/testplatten/platte2
+        target: /platten/test2
+        read_only: true
+        bind:
+          create_host_path: false
 
 # Angaben für die Kachel in der ZimaOS-Übersicht.
 x-casaos:
