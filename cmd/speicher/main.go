@@ -25,6 +25,8 @@ import (
 
 	"github.com/drdanone/speichervisualisierung/internal/check"
 	"github.com/drdanone/speichervisualisierung/internal/config"
+	"github.com/drdanone/speichervisualisierung/internal/scan"
+	"github.com/drdanone/speichervisualisierung/internal/store"
 	"github.com/drdanone/speichervisualisierung/internal/web"
 )
 
@@ -105,7 +107,24 @@ func serve(getenv func(string) string, logOut io.Writer) int {
 		logger.Info("Platte eingetragen", "name", d.Name, "anzeigename", d.Label, "pfad", d.Path)
 	}
 
-	handler, err := web.New(web.Options{Version: version, Problems: problems, Logger: logger})
+	// Endet bei SIGTERM (Herunterfahren des Containers); ein laufendes
+	// Einlesen bricht dann ab.
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
+	defer stop()
+
+	// Der letzte Stand ist nach einem Neustart sofort wieder zu sehen.
+	initial, loadErr := store.Load(cfg.DataDir)
+	switch {
+	case loadErr != nil:
+		logger.Error("Gespeicherter Stand nicht lesbar; bitte neu einlesen", "fehler", loadErr)
+	case initial != nil:
+		logger.Info("Gespeicherten Stand geladen", "stand", initial.Finished)
+	}
+	runner := scan.NewRunner(ctx, cfg.Disks, scan.Options{},
+		func(res *scan.Result) error { return store.Save(cfg.DataDir, res) },
+		logger, initial, loadErr)
+
+	handler, err := web.New(web.Options{Version: version, Problems: problems, Scanner: runner, Logger: logger})
 	if err != nil {
 		logger.Error("Der Webserver lässt sich nicht aufbauen", "fehler", err)
 		return 1
@@ -118,9 +137,6 @@ func serve(getenv func(string) string, logOut io.Writer) int {
 		WriteTimeout:      30 * time.Second,
 		IdleTimeout:       60 * time.Second,
 	}
-
-	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
-	defer stop()
 
 	failed := make(chan error, 1)
 	go func() {
@@ -144,6 +160,7 @@ func serve(getenv func(string) string, logOut io.Writer) int {
 		logger.Error("Sauberes Beenden hat nicht geklappt", "fehler", err)
 		return 1
 	}
+	runner.Wait()
 	logger.Info("Speicher beendet")
 	return 0
 }

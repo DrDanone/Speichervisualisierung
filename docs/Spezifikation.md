@@ -68,7 +68,7 @@ Befunde der Erkundung, die für das Programm wichtig sind:
 ## 4. Grenzen
 
 - **Nicht lesbare Ordner** (Benutzer von Markus, Nummer 999): Auf den Wurzeln der Zusatzplatten und ihren Ordnern der ersten Ebene gibt es keine (tiefer nicht geprüft; das Programm muss nicht lesbare Ordner trotzdem überspringen und melden); nur die Datei `.zimaos_storage.json` (Besitzer root, Rechte 600) ist nicht lesbar und wird nicht gebraucht. Auf der Systemplatte gehören `.bluetooth`, `.crash`, `.docker` und `lost+found` root und sind nicht lesbar; sie zählen nicht mit. Dadurch ist die Summe der Systemplatte etwas kleiner als das, was ZimaOS als belegt anzeigt. Rechte werden nicht geändert.
-- **Papierkörbe:** Auf jeder Platte liegt ein Ordner `.trash` (ZimaOS-Papierkorb). Er belegt Platz; ob er gezählt wird, klärt Karte #5.
+- **Papierkörbe:** Auf jeder Platte liegt ein Ordner `.trash` (ZimaOS-Papierkorb). Er belegt Platz und wird deshalb mitgezählt; er erscheint als eigener Ordner `.trash`, so dass man sieht, wie viel der Papierkorb belegt (entschieden in Karte #5).
 - **Doppelt eingebundene Bereiche:** siehe Abschnitt 2, Tabelle „Festplatten“.
 - **Platten-Gesundheit** (Temperatur, Lebensdauer, Anschlussart per SMART): Markus' Wunsch vom 18.12.2026, noch nicht im Umfang. `smartctl` ist auf dem Server vorhanden, braucht aber Zugriff auf die Geräte (Gruppe `disk` oder Administrator); der Benutzer von Markus hat den nicht. Eigene Karte: #12.
 - **Erlaubte Datenziele:** An diese Ziele darf das Programm Daten schicken (siehe `SECURITY.md`, „Datenfluss“):
