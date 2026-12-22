@@ -63,6 +63,16 @@ footer {
   color: #6b7785;
 }
 
+.stand {
+  margin-bottom: 0;
+  font-weight: 600;
+}
+
+.next {
+  margin-top: 0.25rem;
+  color: #6b7785;
+}
+
 .running {
   color: #2f5f8a;
 }

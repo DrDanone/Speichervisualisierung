@@ -80,6 +80,10 @@ type DiskResult struct {
 	// wurde (ErrorSwapped). Sieht das nächste Einlesen dieselbe Größe, gilt sie.
 	SeenTotal int64 `json:"seenTotal,omitempty"`
 
+	// Cause ist die Meldung des Systems zum ersten Fehler dieses Einlesens.
+	// Sie ist englisch und steht nur im Protokoll, nie auf der Seite.
+	Cause string `json:"-"`
+
 	Started  time.Time `json:"started"`
 	Finished time.Time `json:"finished"`
 }

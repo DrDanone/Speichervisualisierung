@@ -40,7 +40,9 @@ func ScanAll(ctx context.Context, disks []config.Disk, opts Options, previous *R
 			st, _ = info.Sys().(*syscall.Stat_t)
 		}
 		if st == nil {
-			res.Disks = append(res.Disks, unreachable(disk, prev, rootError(err)))
+			failed := unreachable(disk, prev, rootError(err))
+			failed.Cause = cause(err)
+			res.Disks = append(res.Disks, failed)
 			continue
 		}
 
@@ -69,13 +71,26 @@ func ScanAll(ctx context.Context, disks []config.Disk, opts Options, previous *R
 			}
 		}
 
+		if opts.DiskStarted != nil {
+			opts.DiskStarted(disk.Label)
+		}
 		dr, err := Scan(ctx, disk, opts)
 		if err != nil {
 			return nil, err
 		}
+		if mostlyMissing(dr, prev) {
+			dr.Error = ErrorReadErrors
+		}
 		if dr.Error != "" {
 			kept := unreachable(disk, prev, dr.Error)
-			kept.ReadErrors, kept.ReadErrorSample = dr.ReadErrors, dr.ReadErrorSample
+			kept.ReadErrors, kept.ReadErrorSample, kept.Cause = dr.ReadErrors, dr.ReadErrorSample, dr.Cause
+			// Eine getauschte Platte bleibt trotz Lesefehlern bestätigt,
+			// sonst wechselte der Hinweis bei jedem Einlesen.
+			if dr.Error == ErrorReadErrors && prev != nil && prev.SeenTotal != 0 {
+				if space, err := DiskSpace(disk.Path); err == nil && deviates(space.Total, prev.Total) {
+					kept.SeenTotal = prev.SeenTotal
+				}
+			}
 			res.Disks = append(res.Disks, kept)
 			continue
 		}
@@ -91,8 +106,21 @@ func ScanAll(ctx context.Context, disks []config.Disk, opts Options, previous *R
 		}
 		res.Disks = append(res.Disks, dr)
 	}
+	// Auch ein Abbruch kurz vor Schluss zählt: Dann bleibt der alte Stand.
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	res.Finished = time.Now()
 	return res, nil
+}
+
+// mostlyMissing: Schon wenige Lesefehler können fast alles verschlucken,
+// wenn viel in den betroffenen Ordnern liegt. Fehlt dann mehr als die Hälfte,
+// bleibt der alte Stand. Nicht bei einer getauschten Platte (andere Größe):
+// Die darf viel leerer sein als die alte.
+func mostlyMissing(dr, prev *DiskResult) bool {
+	return dr.Error == "" && dr.ReadErrors > 0 && prev != nil &&
+		!deviates(dr.Total, prev.Total) && dr.Tree.Size < prev.Tree.Size/2
 }
 
 // emptyDir sagt, ob ein Ordner lesbar und leer ist.
@@ -114,7 +142,7 @@ func unreachable(disk config.Disk, prev *DiskResult, reason string) *DiskResult 
 		kept.Name, kept.Label, kept.Path = disk.Name, disk.Label, disk.Path
 		kept.Error = reason
 		kept.SeenTotal = 0
-		kept.ReadErrors, kept.ReadErrorSample = 0, nil
+		kept.ReadErrors, kept.ReadErrorSample, kept.Cause = 0, nil, ""
 		return &kept
 	}
 	now := time.Now()

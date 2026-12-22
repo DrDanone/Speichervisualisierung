@@ -59,9 +59,10 @@ func TestFormatTime(t *testing.T) {
 
 // fakeScanner ersetzt scan.Runner in den Tests.
 type fakeScanner struct {
-	mu      sync.Mutex
-	status  scan.Status
-	started int
+	mu        sync.Mutex
+	status    scan.Status
+	started   int
+	cancelled int
 }
 
 func (f *fakeScanner) Start() bool {
@@ -69,6 +70,13 @@ func (f *fakeScanner) Start() bool {
 	defer f.mu.Unlock()
 	f.started++
 	return true
+}
+
+func (f *fakeScanner) Cancel() bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.cancelled++
+	return f.status.Running
 }
 
 func (f *fakeScanner) Status() scan.Status {
@@ -108,8 +116,8 @@ func TestStartseiteZeigtPlatten(t *testing.T) {
 		"HDD &lt;2&gt;", "liegt auf derselben Platte wie HDD 1",
 		"HDD 3", "Platte nicht erreichbar",
 		"teilt sich den Platz mit HDD 1",
-		"die Zahlen sind vom letzten fertigen Stand",
-		`action="/api/einlesen"`, "Jetzt einlesen",
+		"Stand vom 21.12.2026, 03:12 Uhr; letztes Einlesen gescheitert: Platte nicht erreichbar",
+		`action="/api/einlesen"`, "Jetzt neu einlesen",
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("Die Startseite enthält %q nicht", want)
@@ -129,7 +137,7 @@ func TestStartseiteZeigtPlatten(t *testing.T) {
 func TestStartseiteOhneDatenMitKnopf(t *testing.T) {
 	handler := newTestServer(t, Options{Scanner: &fakeScanner{}})
 	body := get(t, handler, http.MethodGet, "/").Body.String()
-	for _, want := range []string{"Noch keine Daten eingelesen.", "Jetzt einlesen"} {
+	for _, want := range []string{"Noch keine Daten eingelesen.", "Jetzt neu einlesen"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("Die Startseite enthält %q nicht", want)
 		}
@@ -139,12 +147,12 @@ func TestStartseiteOhneDatenMitKnopf(t *testing.T) {
 func TestStartseiteWaehrendDesEinlesens(t *testing.T) {
 	fake := &fakeScanner{status: scan.Status{Running: true, LastError: "Das letzte Einlesen wurde abgebrochen."}}
 	body := get(t, newTestServer(t, Options{Scanner: fake}), http.MethodGet, "/").Body.String()
-	for _, want := range []string{"Das Einlesen läuft gerade", `http-equiv="refresh"`, "Das letzte Einlesen wurde abgebrochen."} {
+	for _, want := range []string{"Es wird gerade eingelesen.", `action="/api/abbrechen"`, `<noscript><meta http-equiv="refresh"`, "Das letzte Einlesen wurde abgebrochen."} {
 		if !strings.Contains(body, want) {
 			t.Errorf("Die Startseite enthält %q nicht", want)
 		}
 	}
-	if strings.Contains(body, "Jetzt einlesen") {
+	if strings.Contains(body, "Jetzt neu einlesen") {
 		t.Error("Während des Einlesens soll kein Knopf zum Starten da sein")
 	}
 }
@@ -168,7 +176,11 @@ func TestEinlesenStarten(t *testing.T) {
 	for name, headers := range cases {
 		t.Run(name, func(t *testing.T) {
 			fake := &fakeScanner{}
-			rec := post(newTestServer(t, Options{Scanner: fake}), headers)
+			browser := map[string]string{"Accept": "text/html,*/*"}
+			for k, v := range headers {
+				browser[k] = v
+			}
+			rec := post(newTestServer(t, Options{Scanner: fake}), browser)
 			if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/" {
 				t.Errorf("Antwort %d nach %q statt 303 nach /", rec.Code, rec.Header().Get("Location"))
 			}

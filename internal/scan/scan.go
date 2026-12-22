@@ -40,6 +40,8 @@ type Options struct {
 	MinFileSize      int64                    // Standard: DefaultMinFileSize
 	Progress         func(files, bytes int64) // freiwillig
 	ProgressInterval time.Duration            // Standard: DefaultProgressInterval
+	DiskStarted      func(label string)       // freiwillig: ScanAll beginnt mit einer Platte
+	Pause            time.Duration            // Wartezeit je Ordner, nur für die Testfassung
 
 	// readDir ersetzt in Tests os.ReadDir, um Lesefehler der Platte nachzustellen.
 	readDir func(string) ([]os.DirEntry, error)
@@ -97,7 +99,7 @@ func Scan(ctx context.Context, disk config.Disk, opts Options) (*DiskResult, err
 
 	info, err := os.Stat(disk.Path)
 	if err != nil || !info.IsDir() {
-		res.Error = rootError(err)
+		res.Error, res.Cause = rootError(err), cause(err)
 		return finish()
 	}
 	rootStat, ok := info.Sys().(*syscall.Stat_t)
@@ -107,7 +109,7 @@ func Scan(ctx context.Context, disk config.Disk, opts Options) (*DiskResult, err
 	}
 	entries, err := opts.readDir(disk.Path)
 	if err != nil {
-		res.Error = rootError(err)
+		res.Error, res.Cause = rootError(err), cause(err)
 		return finish()
 	}
 	// Ein leerer Ordner ist vermutlich der Einhängepunkt ohne Platte: Sonst
@@ -118,7 +120,7 @@ func Scan(ctx context.Context, disk config.Disk, opts Options) (*DiskResult, err
 	}
 	space, err := DiskSpace(disk.Path)
 	if err != nil {
-		res.Error = rootError(err)
+		res.Error, res.Cause = rootError(err), cause(err)
 		return finish()
 	}
 	res.Total, res.Free, res.Used, res.Reserved = space.Total, space.Free, space.Used, space.Reserved
@@ -142,7 +144,7 @@ func Scan(ctx context.Context, disk config.Disk, opts Options) (*DiskResult, err
 	if w.topLevelReadError || res.ReadErrors > maxReadErrors {
 		sample := res.ReadErrorSample
 		*res = DiskResult{Name: disk.Name, Label: disk.Label, Path: disk.Path, Started: res.Started,
-			Error: ErrorReadErrors, ReadErrors: res.ReadErrors, ReadErrorSample: sample}
+			Error: ErrorReadErrors, ReadErrors: res.ReadErrors, ReadErrorSample: sample, Cause: res.Cause}
 		return finish()
 	}
 	// Ist die Platte während des Einlesens verschwunden (ausgehängt,
@@ -171,6 +173,14 @@ func rootError(err error) string {
 		return ErrorUnreachable // fehlt oder ist kein Ordner
 	}
 	return errorNotReadable
+}
+
+// cause ist die Meldung des Systems zu einem Fehler, für das Protokoll.
+func cause(err error) string {
+	if err == nil {
+		return ""
+	}
+	return err.Error()
 }
 
 // sameDiskAsBefore prüft nach dem Durchlauf, ob unter dem Pfad noch
@@ -208,6 +218,13 @@ func (w *walker) walkDir(abs, rel string, st *syscall.Stat_t, depth int) (node *
 	if err := w.ctx.Err(); err != nil {
 		return nil, false, err
 	}
+	if w.opts.Pause > 0 {
+		select {
+		case <-w.ctx.Done():
+			return nil, false, w.ctx.Err()
+		case <-time.After(w.opts.Pause):
+		}
+	}
 	entries, readErr := w.opts.readDir(abs)
 	if readErr != nil {
 		w.readFailed(rel, depth, readErr)
@@ -237,6 +254,8 @@ func (w *walker) walkEntries(abs, rel string, entries []os.DirEntry, st *syscall
 			if err := w.ctx.Err(); err != nil {
 				return nil, err
 			}
+			// Auch in einem riesigen Ordner soll der Fortschritt weiterlaufen.
+			w.progress()
 		}
 		childAbs := filepath.Join(abs, entry.Name())
 		childRel := path.Join(rel, entry.Name())
@@ -339,6 +358,9 @@ func (w *walker) readFailed(rel string, depth int, err error) {
 		// EIO, ENODEV, ENXIO, ESTALE und alles Unerwartete: Die Platte
 		// antwortet nicht richtig.
 		w.res.ReadErrors++
+		if w.res.Cause == "" {
+			w.res.Cause = err.Error()
+		}
 		if len(w.res.ReadErrorSample) < maxSample {
 			w.res.ReadErrorSample = append(w.res.ReadErrorSample, rel)
 		}

@@ -58,7 +58,7 @@ Befunde der Erkundung, die für das Programm wichtig sind:
 |---|---|---|
 | E1 | Programmiersprache | Go: liest sehr viele Dateien schnell, braucht kaum fremde Bausteine, ergibt einen kleinen Container |
 | E2 | Wie kommt das Programm an die Festplatten? | Die Ordner der Festplatten werden dem Container **nur lesend** bereitgestellt (`:ro`). Welche Ordner genau, steht in der Startbeschreibung auf dem Server; den Aufbau zeigt die Tabelle „Festplatten“ in Abschnitt 2 |
-| E3 | Wann wird gezählt? | Einmal pro Nacht von selbst, zusätzlich mit einem Knopf „Jetzt neu einlesen“. Die Anzeige nutzt immer den letzten fertigen Stand und zeigt, von wann er ist |
+| E3 | Wann wird gezählt? | Einmal pro Nacht von selbst, zusätzlich mit einem Knopf „Jetzt neu einlesen“. Die Anzeige nutzt immer den letzten fertigen Stand und zeigt, von wann er ist. Ein Einlesen, das ausfiel, weil Server oder App aus waren, wird beim nächsten Start nachgeholt (22.12.2026) |
 | E4 | Wo liegen die Ergebnisse? | Im Datenordner des Programms (`/DATA/AppData/speichervisualisierung/daten`), auch der Verlauf für die Wochenansicht |
 | E5 | Wie geht es in den Finder? | Jeder Ordner bekommt einen Knopf „Im Finder öffnen“, der auf die Netzwerkfreigabe des Servers zeigt (`smb://…`). Der Mac öffnet den Ordner dann im Finder. Die Freigaben stehen in der Einstellung `FREIGABEN` auf dem Server. Probe am 18.12.2026: eine Adresse mit Unterordner und `%20` für Leerzeichen öffnet im Finder genau diesen Unterordner. Der Knopf zeigt auf die Freigabe der ganzen Platte plus Unterpfad |
 | E6 | Anmeldung | Keine eigene Anmeldung, weil die Seite nur im Heimnetz und über Netbird erreichbar ist |

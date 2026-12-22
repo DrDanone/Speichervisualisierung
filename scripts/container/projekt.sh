@@ -9,7 +9,7 @@
 # Seiten, die der Start-Test abruft; jede muss ohne Anmeldung mit 200
 # antworten. Das Logo prüft der Start-Test immer zusätzlich.
 # shellcheck disable=SC2034
-PFADE="/ /healthz"
+PFADE="/ /healthz /api/status"
 
 # Eigene Prüfungen: pruefen.sh ruft zusatz_pruefen nach den allgemeinen
 # Prüfungen auf, solange der Container noch läuft (docs/Container.md,
@@ -27,4 +27,11 @@ zusatz_pruefen() {
     fehlschlag "Der Container kann auf die eingebundene Platte /platten/test schreiben oder das Schreiben scheitert aus einem anderen Grund als „schreibgeschützt“."
   fi
   echo "   Die Platte /platten/test ist schreibgeschützt."
+
+  # Der Grundstand der Testfassung startet im Container ein Einlesen; hier
+  # läuft genau dasselbe Skript.
+  if [ -f scripts/server/testfassung/grundstand.sh ] &&
+    ! sh scripts/server/testfassung/grundstand.sh "$container"; then
+    fehlschlag "grundstand.sh kann das Einlesen nicht starten."
+  fi
 }

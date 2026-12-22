@@ -3,6 +3,7 @@ package config
 import (
 	"strings"
 	"testing"
+	"time"
 )
 
 func env(values map[string]string) func(string) string {
@@ -174,6 +175,26 @@ func TestLoadPortGrenzen(t *testing.T) {
 		}
 		if cfg.Port != 8080 {
 			t.Errorf("Port %q: es sollte 8080 gelten, es gilt %d", port, cfg.Port)
+		}
+	}
+}
+
+func TestEinlesenPause(t *testing.T) {
+	for value, want := range map[string]time.Duration{"": 0, "50": 50 * time.Millisecond, "-1": 0, "abc": 0, "5000": 0} {
+		cfg, err := Load(func(key string) string {
+			switch key {
+			case "PLATTEN":
+				return "a=A=/a"
+			case "EINLESEN_PAUSE_MS":
+				return value
+			}
+			return ""
+		})
+		if cfg.ScanPause != want {
+			t.Errorf("%q: %v statt %v", value, cfg.ScanPause, want)
+		}
+		if invalid := value == "-1" || value == "abc" || value == "5000"; invalid != (err != nil) {
+			t.Errorf("%q: Fehler %v", value, err)
 		}
 	}
 }

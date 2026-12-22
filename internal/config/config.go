@@ -27,6 +27,9 @@ type Config struct {
 	Shares   map[string]string // Containerpfad -> Finder-Adresse
 	ScanAt   string            // Uhrzeit "HH:MM"
 	Location *time.Location
+	// ScanPause bremst das Einlesen nach jedem Ordner. Nur für die
+	// Testfassung, damit man Fortschritt und Abbrechen ausprobieren kann.
+	ScanPause time.Duration
 }
 
 const (
@@ -34,6 +37,7 @@ const (
 	defaultDataDir = "/daten"
 	defaultScanAt  = "03:00"
 	defaultZone    = "Europe/Berlin"
+	maxScanPauseMS = 1000
 )
 
 var (
@@ -87,6 +91,15 @@ func Load(getenv func(string) string) (Config, error) {
 			problems = append(problems, fmt.Errorf("EINLESEN_UM „%s“ ist keine Uhrzeit der Form HH:MM, zum Beispiel 03:00; es gilt %s", v, defaultScanAt))
 		} else {
 			cfg.ScanAt = v
+		}
+	}
+
+	if v := strings.TrimSpace(getenv("EINLESEN_PAUSE_MS")); v != "" {
+		ms, err := strconv.Atoi(v)
+		if err != nil || ms < 0 || ms > maxScanPauseMS {
+			problems = append(problems, fmt.Errorf("EINLESEN_PAUSE_MS „%s“ ist keine Zahl von 0 bis %d; es wird nicht gebremst", v, maxScanPauseMS))
+		} else {
+			cfg.ScanPause = time.Duration(ms) * time.Millisecond
 		}
 	}
 

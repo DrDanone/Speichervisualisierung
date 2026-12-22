@@ -29,6 +29,11 @@ services:
     # bleibt beim Umstellen erhalten.
     env_file:
       - /DATA/AppData/speichervisualisierung-test/.env
+    environment:
+      # Nur Testfassung: Die Testplatten sind so klein, dass das Einlesen
+      # sofort fertig wäre. Die Pause je Ordner (Millisekunden) macht es etwa
+      # 15 Sekunden lang, damit man Fortschritt und Abbrechen ausprobieren kann.
+      EINLESEN_PAUSE_MS: "50"
     volumes:
       - type: bind
         source: /DATA/AppData/speichervisualisierung-test/daten
