@@ -7,10 +7,9 @@
 # Erlaubt sind pr-<Nummer> und vX.Y.Z. Name, Bild und Port liest das Skript
 # aus docker-compose.yml; es braucht pro Projekt keine Anpassung.
 #
-# Ablauf: Bild holen, Container anhalten und entfernen (die Daten liegen
-# außerhalb), Daten nach daten.vorher legen (ein Stand davor wird gelöscht),
-# App in ZimaOS installieren (beim ersten Mal) oder umstellen, warten bis
-# gesund und mit genau dem geholten Bild gestartet, dann den Grundstand
+# Ablauf: Bild holen, Container anhalten (nicht entfernen), Daten nach
+# daten.vorher legen (ein Stand davor wird gelöscht), App in ZimaOS
+# installieren (beim ersten Mal) oder umstellen, warten bis gesund und mit genau dem geholten Bild gestartet, dann den Grundstand
 # anlegen, wenn das Projekt eine Datei grundstand.sh hat.
 # Die .env bleibt unverändert.
 set -eu
@@ -40,6 +39,7 @@ wert() {
 APP="$(sed -n 's/^name:[[:space:]]*//p' docker-compose.yml | head -n 1)"
 CONTAINER="$(wert container_name)"
 BILD="$(wert image)"
+BILD="${BILD%@*}"
 BILD="${BILD%:*}"
 PORT="$(wert published)"
 if [ -z "$APP" ] || [ -z "$CONTAINER" ] || [ -z "$BILD" ] || [ -z "$PORT" ]; then
@@ -57,6 +57,35 @@ if [ -z "$BILDID" ]; then
     exit 1
 fi
 
+# ZimaOS führt nur Apps, die einen Container haben. Deshalb jetzt nachsehen,
+# solange er noch da ist. Ein Eintrag ohne Container darf nicht neu installiert
+# werden: ZimaOS legte sonst eine zweite App unter anderem Namen an.
+APPS_ORDNER="${TESTFASSUNG_APPS:-/var/lib/casaos/apps}"
+if ! LISTE="$(casaos-cli app-management list apps 2> /dev/null)"; then
+    echo "FEHLER: Die Liste der Apps in ZimaOS ist nicht abrufbar. Nichts wurde geändert."
+    exit 1
+fi
+if printf '%s\n' "$LISTE" | grep -qw -- "$APP"; then
+    INSTALLIERT=ja
+else
+    INSTALLIERT=nein
+    if [ -d "$APPS_ORDNER/$APP" ]; then
+        echo "FEHLER: ZimaOS hat noch einen Eintrag $APP ($APPS_ORDNER/$APP), zeigt ihn aber nicht in der Liste."
+        echo "Ein Installieren legte die App ein zweites Mal an. Erst den Eintrag klären; nichts wurde geändert."
+        exit 1
+    fi
+fi
+# Die Kennung des Standes: pr-<Nummer> wird überschrieben, der Name allein
+# ließe ZimaOS den alten Container behalten.
+STAND="$(docker image inspect -f '{{index .RepoDigests 0}}' "$BILD:$FASSUNG")"
+case "$STAND" in
+    *@sha256:*) STAND="${STAND#*@}" ;;
+    *)
+        echo "FEHLER: Der Stand des Bildes $BILD:$FASSUNG ist nicht lesbar."
+        exit 1
+        ;;
+esac
+
 # docker stop wartet, bis der Container steht; „casaos-cli … stop“ arbeitet im
 # Hintergrund, und die Daten dürfen erst danach verschoben werden.
 BEGINN="$(date -u +%Y-%m-%dT%H:%M:%S)"
@@ -66,19 +95,20 @@ if [ "$(docker inspect -f '{{.State.Running}}' "$CONTAINER" 2> /dev/null || true
     echo "FEHLER: Die Testfassung lässt sich nicht anhalten; Daten bleiben unverändert."
     exit 1
 fi
-# Den angehaltenen Container entfernen: Ein alter Container behielte sein altes
-# Bild, ein neuer wird mit dem frisch geholten angelegt. Die Daten liegen im
-# Ordner daten und bleiben unberührt.
-docker rm "$CONTAINER" > /dev/null 2>&1 || true
+# Nur ein Rest ohne Eintrag in ZimaOS wird entfernt, er stünde dem Installieren
+# im Weg.
+if [ "$INSTALLIERT" = nein ]; then
+    docker rm "$CONTAINER" > /dev/null 2>&1 || true
+fi
 rm -rf daten.vorher
 if [ -d daten ]; then mv daten daten.vorher; fi
 mkdir -m 700 daten
 
 echo "» App auf $FASSUNG umstellen …"
-sed -E "s#^([[:space:]]*image:[[:space:]]*$BILD):.*#\\1:$FASSUNG#" docker-compose.yml > docker-compose.yml.neu
+sed -E "s#^([[:space:]]*image:[[:space:]]*$BILD):.*#\\1:$FASSUNG@$STAND#" docker-compose.yml > docker-compose.yml.neu
 mv docker-compose.yml.neu docker-compose.yml
 # Beim ersten Mal in einem neuen Projekt gibt es die App noch nicht.
-if casaos-cli app-management list apps 2> /dev/null | grep -qw -- "$APP"; then
+if [ "$INSTALLIERT" = ja ]; then
     casaos-cli app-management apply "$APP" -f "$ORDNER/docker-compose.yml"
 else
     echo "  (App ist noch nicht in ZimaOS: wird installiert)"
@@ -98,7 +128,7 @@ while :; do
     rest="${rest#* }"
     gestartet="${rest%% *}"
     gesund="${rest##* }"
-    if [ "$bild" = "$BILD:$FASSUNG" ] && [ "$bildid" = "$BILDID" ] && expr "$gestartet" \> "$BEGINN" > /dev/null && [ "$gesund" = healthy ]; then
+    if [ "$bild" = "$BILD:$FASSUNG@$STAND" ] && [ "$bildid" = "$BILDID" ] && expr "$gestartet" \> "$BEGINN" > /dev/null && [ "$gesund" = healthy ]; then
         break
     fi
     i=$((i + 1))
