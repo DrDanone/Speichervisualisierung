@@ -16,6 +16,9 @@ type indexData struct {
 	Problems  []string
 	CanScan   bool
 	Running   bool
+	Progress  string // Fortschritt des laufenden Einlesens
+	Stand     string // Zeitpunkt des angezeigten Stands, leer ohne Daten
+	NextScan  string // nächstes Einlesen nach Zeitplan
 	LastError string
 	Disks     []diskRow
 }
@@ -59,7 +62,7 @@ func diskRows(res *scan.Result) []diskRow {
 		if d.Error != "" {
 			note := d.Error
 			if d.HasData() {
-				note += "; die Zahlen sind vom letzten fertigen Stand"
+				note = fmt.Sprintf("Stand vom %s; letztes Einlesen gescheitert: %s", formatTime(d.Finished), d.Error)
 			}
 			row.Notes = append(row.Notes, note)
 		}
@@ -109,4 +112,82 @@ func formatTime(t time.Time) string {
 		return missing
 	}
 	return t.In(time.Local).Format("02.01.2006, 15:04") + " Uhr"
+}
+
+// lastStand ist der Zeitpunkt des angezeigten Stands: das neueste gelungene
+// Einlesen einer Platte. Scheiterten alle, bleibt es beim älteren Zeitpunkt;
+// ohne Daten ist er leer.
+func lastStand(res *scan.Result) time.Time {
+	var fresh, old time.Time
+	if res == nil {
+		return fresh
+	}
+	for _, d := range res.Disks {
+		switch {
+		case !d.HasData():
+		case d.Error == "" && d.Finished.After(fresh):
+			fresh = d.Finished
+		case d.Error != "" && d.Finished.After(old):
+			old = d.Finished
+		}
+	}
+	if fresh.IsZero() {
+		return old
+	}
+	return fresh
+}
+
+var weekdays = [...]string{"Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"}
+
+// formatStand schreibt den Zeitpunkt mit Wochentag, zum Beispiel
+// „Freitag, 18.12.2026, 03:12 Uhr“.
+func formatStand(t time.Time) string {
+	if t.IsZero() {
+		return ""
+	}
+	return weekdays[t.In(time.Local).Weekday()] + ", " + formatTime(t)
+}
+
+// formatNext schreibt das nächste Einlesen, zum Beispiel „morgen, 03:00 Uhr“.
+func formatNext(next, now time.Time) string {
+	if next.IsZero() {
+		return ""
+	}
+	next, now = next.In(time.Local), now.In(time.Local)
+	day := next.Format("02.01.2006")
+	switch day {
+	case now.Format("02.01.2006"):
+		day = "heute"
+	case now.AddDate(0, 0, 1).Format("02.01.2006"):
+		day = "morgen"
+	}
+	return day + ", " + next.Format("15:04") + " Uhr"
+}
+
+// formatCount schreibt eine Anzahl mit Tausenderpunkten, ab einer Million
+// gekürzt: „123.456“, „1,2 Mio.“.
+func formatCount(n int64) string {
+	if n >= 1_000_000 {
+		return strings.Replace(strconv.FormatFloat(float64(n)/1_000_000, 'f', 1, 64), ".", ",", 1) + " Mio."
+	}
+	s := strconv.FormatInt(n, 10)
+	for i := len(s) - 3; i > 0; i -= 3 {
+		s = s[:i] + "." + s[i:]
+	}
+	return s
+}
+
+// formatProgress beschreibt, wie weit das laufende Einlesen ist.
+func formatProgress(st scan.Status) string {
+	if !st.Running {
+		return ""
+	}
+	if st.Disk == "" {
+		return "Das Einlesen beginnt …"
+	}
+	files := " Dateien, "
+	if st.Files == 1 {
+		files = " Datei, "
+	}
+	return st.Disk + ": " + formatCount(st.Files) + files + formatSize(st.Bytes) + " gelesen"
 }

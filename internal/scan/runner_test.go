@@ -5,9 +5,11 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/drdanone/speichervisualisierung/internal/config"
 )
@@ -99,5 +101,56 @@ func TestSpeicherfehlerWirdGemeldet(t *testing.T) {
 	}
 	if st.Current == nil {
 		t.Error("Das Ergebnis soll trotzdem angezeigt werden")
+	}
+}
+
+func TestAbbrechenBehaeltAltenStandUndMeldetFortschritt(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, filepath.Join(root, "a", "datei"), 10)
+	old := previousResult("test", root, 1)
+	old.Disks[0].Total = 0 // ohne Größenvergleich, die Platte wird gelesen
+	reading, release := make(chan struct{}), make(chan struct{})
+	opts := Options{readDir: func(dir string) ([]os.DirEntry, error) {
+		if dir == filepath.Join(root, "a") {
+			close(reading)
+			<-release
+		}
+		return os.ReadDir(dir)
+	}}
+	saves := 0
+	r := NewRunner(context.Background(), []config.Disk{disk(root)}, opts,
+		func(*Result) error { saves++; return nil }, quietLogger(), old, nil)
+	if r.Cancel() {
+		t.Error("Abbrechen ohne laufendes Einlesen angenommen")
+	}
+	r.Start()
+	<-reading
+	if st := r.Status(); !st.Running || st.Disk != disk(root).Label || st.Started.IsZero() {
+		t.Errorf("während des Einlesens: %+v", st)
+	}
+	if !r.Cancel() {
+		t.Error("Abbrechen abgelehnt")
+	}
+	close(release)
+	r.Wait()
+	st := r.Status()
+	if st.Running || st.Disk != "" || !st.Started.IsZero() || st.Current != old || saves != 0 {
+		t.Errorf("nach dem Abbrechen: %+v, %d mal gespeichert", st, saves)
+	}
+	if !strings.Contains(st.LastError, "abgebrochen") {
+		t.Errorf("Meldung %q", st.LastError)
+	}
+}
+
+func TestPauseBremstUndLaesstSichAbbrechen(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, filepath.Join(root, "a", "datei"), 10)
+	r := NewRunner(context.Background(), []config.Disk{disk(root)}, Options{Pause: time.Hour},
+		func(*Result) error { return nil }, quietLogger(), nil, nil)
+	r.Start()
+	r.Cancel()
+	r.Wait()
+	if st := r.Status(); st.Current != nil || !strings.Contains(st.LastError, "abgebrochen") {
+		t.Errorf("Status %+v", st)
 	}
 }

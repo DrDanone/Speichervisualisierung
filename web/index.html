@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    {{if .Running}}<meta http-equiv="refresh" content="5">{{end}}
+    {{if .Running}}<noscript><meta http-equiv="refresh" content="5"></noscript>{{end}}
     <title>Speicher</title>
     <link rel="icon" href="/logo.svg" type="image/svg+xml">
     <link rel="stylesheet" href="/style.css">
@@ -22,6 +22,8 @@
         </ul>
       </section>
       {{end}}
+      {{if .Stand}}<p class="stand">Stand: {{.Stand}}</p>{{end}}
+      {{if .NextScan}}<p class="next">Nächstes Einlesen: {{.NextScan}}</p>{{end}}
       {{if .LastError}}<p class="problems" role="alert">{{.LastError}}</p>{{end}}
       {{if .Disks}}
       <table class="disks">
@@ -41,10 +43,16 @@
       <p>Noch keine Daten eingelesen.</p>
       {{end}}
       {{if .Running}}
-      <p class="running">Das Einlesen läuft gerade. Die Seite lädt sich alle 5 Sekunden neu.</p>
+      <div class="running" id="running">
+        <p>Es wird gerade eingelesen.</p>
+        <p id="progress" aria-live="polite">{{.Progress}}</p>
+        <form method="post" action="/api/abbrechen">
+          <button type="submit">Abbrechen</button>
+        </form>
+      </div>
       {{else if .CanScan}}
       <form method="post" action="/api/einlesen">
-        <button type="submit">Jetzt einlesen</button>
+        <button type="submit">Jetzt neu einlesen</button>
       </form>
       {{end}}
     </main>

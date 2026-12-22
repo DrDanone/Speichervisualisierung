@@ -3,20 +3,24 @@ package web
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"html/template"
 	"io/fs"
 	"log/slog"
 	"net/http"
+	"strings"
+	"time"
 
 	"github.com/drdanone/speichervisualisierung/internal/scan"
 	siteFiles "github.com/drdanone/speichervisualisierung/web"
 )
 
-// Scanner startet das Einlesen und kennt den letzten fertigen Stand
+// Scanner startet und beendet das Einlesen und kennt den letzten fertigen Stand
 // (scan.Runner).
 type Scanner interface {
 	Start() bool
+	Cancel() bool
 	Status() scan.Status
 }
 
@@ -26,6 +30,8 @@ type Options struct {
 	Problems []string // Probleme mit den Einstellungen, für die Startseite
 	Scanner  Scanner  // freiwillig; ohne ihn gibt es keine Daten und keinen Knopf
 	Logger   *slog.Logger
+	NextScan func() time.Time // freiwillig: nächstes Einlesen nach Zeitplan
+	Now      func() time.Time // Standard: time.Now
 }
 
 type server struct {
@@ -40,6 +46,9 @@ func New(opts Options) (http.Handler, error) {
 	if opts.Logger == nil {
 		opts.Logger = slog.Default()
 	}
+	if opts.Now == nil {
+		opts.Now = time.Now
+	}
 	tmpl, err := template.ParseFS(siteFiles.Files, "index.html")
 	if err != nil {
 		return nil, fmt.Errorf("Seite index.html laden: %w", err)
@@ -52,7 +61,10 @@ func New(opts Options) (http.Handler, error) {
 	// Fremde Seiten dürfen das Einlesen nicht auslösen: Der Browser schickt
 	// bei solchen Anfragen Sec-Fetch-Site bzw. Origin mit, dann gibt es 403.
 	// Anfragen ohne diese Kopfzeilen (zum Beispiel wget auf dem Server) gehen durch.
-	mux.Handle("POST /api/einlesen", http.NewCrossOriginProtection().Handler(http.HandlerFunc(s.handleScan)))
+	protection := http.NewCrossOriginProtection()
+	mux.Handle("POST /api/einlesen", protection.Handler(http.HandlerFunc(s.handleScan)))
+	mux.Handle("POST /api/abbrechen", protection.Handler(http.HandlerFunc(s.handleCancel)))
+	mux.HandleFunc("GET /api/status", s.handleStatus)
 	for path, contentType := range map[string]string{
 		"/logo.svg":  "image/svg+xml",
 		"/style.css": "text/css; charset=utf-8",
@@ -84,6 +96,11 @@ func (s *server) handleIndex(w http.ResponseWriter, _ *http.Request) {
 		status := s.opts.Scanner.Status()
 		data.CanScan = true
 		data.Running = status.Running
+		data.Progress = formatProgress(status)
+		data.Stand = formatStand(lastStand(status.Current))
+		if s.opts.NextScan != nil {
+			data.NextScan = formatNext(s.opts.NextScan(), s.opts.Now())
+		}
 		data.LastError = status.LastError
 		data.Disks = diskRows(status.Current)
 	}
@@ -96,19 +113,82 @@ func (s *server) handleIndex(w http.ResponseWriter, _ *http.Request) {
 	_, _ = w.Write(buf.Bytes())
 }
 
-// handleScan startet ein Einlesen und schickt den Browser zurück zur
-// Startseite. Läuft schon eines, bleibt es bei diesem.
+// handleScan startet ein Einlesen. Läuft schon eines, wird das zweite
+// abgelehnt.
 func (s *server) handleScan(w http.ResponseWriter, r *http.Request) {
 	if s.opts.Scanner == nil {
 		http.Error(w, "Einlesen ist nicht eingerichtet", http.StatusServiceUnavailable)
 		return
 	}
-	if s.opts.Scanner.Start() {
-		s.opts.Logger.Info("Einlesen von Hand gestartet")
-	} else {
+	if !s.opts.Scanner.Start() {
 		s.opts.Logger.Info("Einlesen läuft schon; kein zweites gestartet")
+		answer(w, r, http.StatusConflict, "Es wird gerade eingelesen.")
+		return
 	}
-	http.Redirect(w, r, "/", http.StatusSeeOther)
+	s.opts.Logger.Info("Einlesen von Hand gestartet")
+	answer(w, r, http.StatusOK, "Das Einlesen hat begonnen.")
+}
+
+// handleCancel bricht das laufende Einlesen ab.
+func (s *server) handleCancel(w http.ResponseWriter, r *http.Request) {
+	if s.opts.Scanner == nil {
+		http.Error(w, "Einlesen ist nicht eingerichtet", http.StatusServiceUnavailable)
+		return
+	}
+	if !s.opts.Scanner.Cancel() {
+		answer(w, r, http.StatusConflict, "Es läuft kein Einlesen.")
+		return
+	}
+	s.opts.Logger.Info("Einlesen von Hand abgebrochen")
+	answer(w, r, http.StatusOK, "Das Einlesen wird abgebrochen.")
+}
+
+// answer schickt den Browser zurück zur Startseite, die den Zustand zeigt.
+// Andere Aufrufer (wget in grundstand.sh) bekommen eine kurze Antwort: wget
+// würde der Weiterleitung mit POST folgen und an „405“ scheitern.
+func answer(w http.ResponseWriter, r *http.Request, code int, message string) {
+	if strings.Contains(r.Header.Get("Accept"), "text/html") {
+		http.Redirect(w, r, "/", http.StatusSeeOther)
+		return
+	}
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.WriteHeader(code)
+	_, _ = fmt.Fprintln(w, message)
+}
+
+// statusJSON ist die Antwort von GET /api/status.
+type statusJSON struct {
+	Running   bool   `json:"laeuft"`
+	Disk      string `json:"platte"`
+	Files     int64  `json:"dateien"`
+	Bytes     int64  `json:"bytes"`
+	Started   string `json:"gestartet"`
+	LastStand string `json:"letzterStand"`
+	LastError string `json:"letzterFehler"`
+	Progress  string `json:"fortschritt"` // fertiger Satz für die Seite
+}
+
+func (s *server) handleStatus(w http.ResponseWriter, _ *http.Request) {
+	var status scan.Status
+	if s.opts.Scanner != nil {
+		status = s.opts.Scanner.Status()
+	}
+	stamp := func(t time.Time) string {
+		if t.IsZero() {
+			return ""
+		}
+		return t.Format(time.RFC3339)
+	}
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	err := json.NewEncoder(w).Encode(statusJSON{
+		Running: status.Running, Disk: status.Disk, Files: status.Files, Bytes: status.Bytes,
+		Started: stamp(status.Started), LastStand: stamp(lastStand(status.Current)),
+		LastError: status.LastError, Progress: formatProgress(status),
+	})
+	if err != nil {
+		s.opts.Logger.Warn("Zustand lässt sich nicht senden", "fehler", err)
+	}
 }
 
 func handleHealth(w http.ResponseWriter, _ *http.Request) {

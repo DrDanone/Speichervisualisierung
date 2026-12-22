@@ -8,7 +8,11 @@ Hier steht pro Version, was neu ist, was behoben wurde und was sich geändert ha
 
 - Das Programm liest die Festplatten ein: Es zählt, wie viel Platz jeder Ordner belegt, und merkt sich je Platte die 100 größten Dateien. Es folgt keinen Verknüpfungen, zählt Dateien mit mehreren Namen nur einmal, geht nicht auf andere Platten über und überspringt nicht lesbare Ordner, statt abzubrechen.
 - Die Startseite zeigt nach dem Einlesen je Platte belegt, frei, gesamt und den Stand (Datum und Uhrzeit). Die Größen sind wie im Finder und in ZimaOS gerechnet (1 TB = 1000 GB).
-- Vorübergehend ein Knopf „Jetzt einlesen“; fremde Seiten können ihn nicht auslösen. Den Zeitplan für die Nacht baut die nächste Karte.
+- Das Einlesen läuft jede Nacht von selbst (Uhrzeit `EINLESEN_UM`, Standard 03:00). War der Server oder die App zu dieser Zeit aus, wird es beim nächsten Start nachgeholt.
+- Knopf „Jetzt neu einlesen“ und, während des Einlesens, eine Fortschrittsanzeige mit Knopf „Abbrechen“. Es läuft immer nur ein Einlesen; fremde Seiten können die Knöpfe nicht auslösen.
+- Oben auf der Startseite stehen der Stand (Wochentag, Datum, Uhrzeit) und das nächste geplante Einlesen.
+- Nach jedem Einlesen wird für den späteren Verlauf eine Zeile in `verlauf.jsonl` festgehalten.
+- Schlucken Lesefehler mehr als die Hälfte der Daten einer Platte, bleibt der letzte gute Stand stehen. Die genaue Ursache eines Lesefehlers steht im Protokoll.
 - Das Ergebnis wird im Datenordner als `aktuell.json.gz` gespeichert und ist nach einem Neustart sofort wieder da.
 - Eine Platte, die nicht eingehängt ist (leerer Ordner oder andere Größe als beim letzten Mal), erscheint als „Platte nicht erreichbar“ statt mit 0 Byte; ihr letzter fertiger Stand bleibt stehen.
 - Eine getauschte Platte mit anderer Größe wird übernommen, sobald zwei Einlesen hintereinander dieselbe neue Größe sehen.

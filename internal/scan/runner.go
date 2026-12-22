@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"sync"
+	"time"
 
 	"github.com/drdanone/speichervisualisierung/internal/config"
 )
@@ -14,6 +15,12 @@ type Status struct {
 	Running   bool
 	Current   *Result // letzter fertiger Stand oder nil
 	LastError string  // Problem beim letzten Einlesen oder Speichern
+
+	// Nur während eines Einlesens gefüllt.
+	Disk    string    // Anzeigename der Platte, die gerade gelesen wird
+	Files   int64     // bisher gezählte Dateien dieser Platte
+	Bytes   int64     // bisher gezählte Bytes dieser Platte
+	Started time.Time // Beginn des Einlesens
 }
 
 // Runner startet das Einlesen im Hintergrund, immer nur eines zugleich, und
@@ -31,6 +38,12 @@ type Runner struct {
 	current *Result
 	lastErr string
 	wg      sync.WaitGroup
+
+	cancel  context.CancelFunc // bricht das laufende Einlesen ab
+	disk    string
+	files   int64
+	bytes   int64
+	started time.Time
 }
 
 // NewRunner baut einen Runner. initial ist der beim Start geladene Stand
@@ -55,16 +68,41 @@ func (r *Runner) Start() bool {
 		return false
 	}
 	r.running = true
-	previous := r.current
+	r.disk, r.files, r.bytes, r.started = "", 0, 0, time.Now()
+	ctx, cancel := context.WithCancel(r.ctx)
+	r.cancel = cancel
 	r.wg.Add(1)
-	go r.run(previous)
+	go r.run(ctx, cancel, r.current)
 	return true
 }
 
-func (r *Runner) run(previous *Result) {
+// Cancel bricht das laufende Einlesen ab. false heißt: Es läuft keines.
+func (r *Runner) Cancel() bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if !r.running {
+		return false
+	}
+	r.cancel()
+	return true
+}
+
+func (r *Runner) run(ctx context.Context, cancel context.CancelFunc, previous *Result) {
 	defer r.wg.Done()
+	defer cancel()
+	opts := r.opts
+	opts.DiskStarted = func(label string) {
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		r.disk, r.files, r.bytes = label, 0, 0
+	}
+	opts.Progress = func(files, bytes int64) {
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		r.files, r.bytes = files, bytes
+	}
 	r.logger.Info("Einlesen beginnt", "platten", len(r.disks))
-	res, err := ScanAll(r.ctx, r.disks, r.opts, previous)
+	res, err := ScanAll(ctx, r.disks, opts, previous)
 
 	var problem string
 	switch {
@@ -79,6 +117,9 @@ func (r *Runner) run(previous *Result) {
 			r.logger.Info("Platte eingelesen", "name", d.Name, "belegt", d.Used, "frei", d.Free,
 				"nicht_lesbar", d.Unreadable, "uebersprungen", d.SkippedCount, "hinweis", d.Error,
 				"dauer", d.Finished.Sub(d.Started).String())
+			if d.Cause != "" {
+				r.logger.Warn("Ursache laut System", "name", d.Name, "fehler", d.Cause)
+			}
 			// Welche Ordner fehlen, hilft beim Abgleich mit ZimaOS.
 			if len(d.UnreadableSample) > 0 {
 				r.logger.Info("Nicht lesbar (Auswahl)", "name", d.Name, "pfade", d.UnreadableSample)
@@ -110,7 +151,11 @@ func (r *Runner) run(previous *Result) {
 func (r *Runner) Status() Status {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return Status{Running: r.running, Current: r.current, LastError: r.lastErr}
+	status := Status{Running: r.running, Current: r.current, LastError: r.lastErr}
+	if r.running {
+		status.Disk, status.Files, status.Bytes, status.Started = r.disk, r.files, r.bytes, r.started
+	}
+	return status
 }
 
 // Wait wartet, bis ein laufendes Einlesen zu Ende ist.

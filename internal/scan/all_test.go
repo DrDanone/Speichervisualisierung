@@ -230,7 +230,7 @@ func scanAllWith(t *testing.T, disks []config.Disk, opts Options, previous *Resu
 	return res.Disks[0]
 }
 
-// diskWithReadErrorHistory legt eine Platte mit zwei Hauptordnern an und
+// diskWithGoodScan legt eine Platte mit zwei Hauptordnern an und
 // liest sie einmal fehlerfrei; vorher waren schon drei Ordner gesperrt.
 func diskWithGoodScan(t *testing.T) (string, []config.Disk, *Result) {
 	t.Helper()
@@ -319,5 +319,64 @@ func TestGeloeschteDatenGeltenNichtAlsAusfall(t *testing.T) {
 	after := scanAll(t, disks, good)
 	if got := after.Disks[0]; got.Error != "" || got.Tree.Size >= good.Disks[0].Tree.Size {
 		t.Errorf("Gelöschte Daten wurden als Ausfall gewertet: %q", got.Error)
+	}
+}
+
+// Wenige Lesefehler, hinter denen aber fast alles liegt.
+func TestWenigeLesefehlerMitFastLeeremBaumBehaltenAltenStand(t *testing.T) {
+	root := t.TempDir()
+	for _, name := range []string{"a", "b", "c"} {
+		writeFile(t, filepath.Join(root, "Daten", name, "datei"), 3_000_000)
+	}
+	disks := []config.Disk{disk(root)}
+	good := scanAll(t, disks, nil)
+	opts := Options{readDir: failingReadDir(root, syscall.EIO, "Daten/a", "Daten/b", "Daten/c")}
+	got := scanAllWith(t, disks, opts, good)
+	if got.Error != ErrorReadErrors || got.Tree.Size != good.Disks[0].Tree.Size {
+		t.Errorf("Hinweis %q, Größe %d: der gute Stand wurde ersetzt", got.Error, got.Tree.Size)
+	}
+	if got.Cause == "" {
+		t.Error("Ursache für das Protokoll fehlt")
+	}
+}
+
+func TestGetauschtePlatteMitLesefehlernBehaeltHinweis(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, filepath.Join(root, "Filme", "datei"), 10_000)
+	disks := []config.Disk{disk(root)}
+	space, err := DiskSpace(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	opts := Options{readDir: failingReadDir(root, syscall.EIO, "Filme")}
+	res := scanAll(t, disks, previousResult("test", root, space.Total/2))
+	for run := 2; run <= 4; run++ {
+		var err error
+		res, err = ScanAll(context.Background(), disks, opts, res)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := res.Disks[0]; got.Error != ErrorReadErrors || got.Tree.Size != 42 {
+			t.Fatalf("Einlesen %d: Hinweis %q", run, got.Error)
+		}
+	}
+}
+
+func TestEineAusgefallenePlatteLaesstDieAnderenGueltig(t *testing.T) {
+	one, two := t.TempDir(), t.TempDir()
+	writeFile(t, filepath.Join(one, "a"), 10_000)
+	writeFile(t, filepath.Join(two, "b"), 10_000)
+	disks := []config.Disk{{Name: "eins", Label: "Eins", Path: one}, {Name: "zwei", Label: "Zwei", Path: two}}
+	good := scanAll(t, disks, nil)
+	if err := os.Remove(filepath.Join(one, "a")); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, filepath.Join(two, "c"), 10_000)
+	res := scanAll(t, disks, good)
+	if got := res.Disks[0]; got.Error != ErrorUnreachable || !got.Finished.Equal(good.Disks[0].Finished) {
+		t.Errorf("ausgefallene Platte: %q, %v", got.Error, got.Finished)
+	}
+	if got := res.Disks[1]; got.Error != "" || got.Tree.Files != 2 {
+		t.Errorf("andere Platte: %q, %d Dateien", got.Error, got.Tree.Files)
 	}
 }

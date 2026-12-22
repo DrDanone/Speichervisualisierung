@@ -25,7 +25,9 @@ import (
 
 	"github.com/drdanone/speichervisualisierung/internal/check"
 	"github.com/drdanone/speichervisualisierung/internal/config"
+	"github.com/drdanone/speichervisualisierung/internal/history"
 	"github.com/drdanone/speichervisualisierung/internal/scan"
+	"github.com/drdanone/speichervisualisierung/internal/scheduler"
 	"github.com/drdanone/speichervisualisierung/internal/store"
 	"github.com/drdanone/speichervisualisierung/internal/web"
 )
@@ -120,11 +122,23 @@ func serve(getenv func(string) string, logOut io.Writer) int {
 	case initial != nil:
 		logger.Info("Gespeicherten Stand geladen", "stand", initial.Finished)
 	}
-	runner := scan.NewRunner(ctx, cfg.Disks, scan.Options{},
-		func(res *scan.Result) error { return store.Save(cfg.DataDir, res) },
+	runner := scan.NewRunner(ctx, cfg.Disks, scan.Options{Pause: cfg.ScanPause},
+		func(res *scan.Result) error { return saveResult(cfg.DataDir, res, logger) },
 		logger, initial, loadErr)
 
-	handler, err := web.New(web.Options{Version: version, Problems: problems, Scanner: runner, Logger: logger})
+	schedule := scheduler.Options{At: cfg.ScanAt, Location: cfg.Location, Start: runner.Start, Logger: logger}
+	if initial != nil {
+		schedule.LastScan = initial.Finished
+	}
+	nextScan := func() time.Time {
+		next, err := scheduler.NextRun(time.Now(), cfg.ScanAt, cfg.Location)
+		if err != nil {
+			return time.Time{} // nicht möglich: config prüft die Uhrzeit
+		}
+		return next
+	}
+
+	handler, err := web.New(web.Options{Version: version, Problems: problems, Scanner: runner, Logger: logger, NextScan: nextScan})
 	if err != nil {
 		logger.Error("Der Webserver lässt sich nicht aufbauen", "fehler", err)
 		return 1
@@ -137,6 +151,14 @@ func serve(getenv func(string) string, logOut io.Writer) int {
 		WriteTimeout:      30 * time.Second,
 		IdleTimeout:       60 * time.Second,
 	}
+
+	scheduled := make(chan struct{})
+	go func() {
+		defer close(scheduled)
+		if err := scheduler.Run(ctx, schedule); err != nil {
+			logger.Error("Der Zeitplan läuft nicht", "fehler", err)
+		}
+	}()
 
 	failed := make(chan error, 1)
 	go func() {
@@ -160,9 +182,26 @@ func serve(getenv func(string) string, logOut io.Writer) int {
 		logger.Error("Sauberes Beenden hat nicht geklappt", "fehler", err)
 		return 1
 	}
+	<-scheduled // erst danach kann kein neues Einlesen mehr beginnen
 	runner.Wait()
 	logger.Info("Speicher beendet")
 	return 0
+}
+
+// saveResult speichert den Stand und hängt ihn an den Verlauf an. Ein Fehler
+// beim Verlauf steht nur im Protokoll: Der Stand selbst ist dann gesichert.
+func saveResult(dir string, res *scan.Result, logger *slog.Logger) error {
+	if err := store.Save(dir, res); err != nil {
+		return err
+	}
+	bad, err := history.Append(dir, res, time.Now())
+	if err != nil {
+		logger.Error("Verlauf lässt sich nicht speichern", "fehler", err)
+	}
+	if bad > 0 {
+		logger.Warn("Verlauf: beschädigte Zeilen übersprungen", "anzahl", bad)
+	}
+	return nil
 }
 
 // splitLines zerlegt einen mit errors.Join gebildeten Fehler in seine Teile.
