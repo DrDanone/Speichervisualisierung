@@ -11,7 +11,7 @@ body {
 }
 
 main {
-  max-width: 36rem;
+  max-width: 48rem;
   padding: 2rem;
   text-align: center;
 }
@@ -37,4 +37,46 @@ footer {
   margin-top: 2rem;
   font-size: 0.8rem;
   color: #6b7785;
+}
+
+.disks {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1.5rem 0;
+  text-align: right;
+  background: #fff;
+  border-radius: 0.5rem;
+}
+
+.disks th,
+.disks td {
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid #e3e7ec;
+}
+
+.disks th:first-child,
+.disks td:first-child {
+  text-align: left;
+}
+
+.disks small {
+  color: #6b7785;
+}
+
+.running {
+  color: #2f5f8a;
+}
+
+button {
+  font: inherit;
+  padding: 0.5rem 1.25rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: #2f5f8a;
+  color: #fff;
+  cursor: pointer;
+}
+
+button:hover {
+  background: #244a6c;
 }

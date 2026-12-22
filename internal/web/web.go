@@ -9,13 +9,22 @@ import (
 	"log/slog"
 	"net/http"
 
+	"github.com/drdanone/speichervisualisierung/internal/scan"
 	siteFiles "github.com/drdanone/speichervisualisierung/web"
 )
+
+// Scanner startet das Einlesen und kennt den letzten fertigen Stand
+// (scan.Runner).
+type Scanner interface {
+	Start() bool
+	Status() scan.Status
+}
 
 // Options sind die Angaben, die die Seiten brauchen.
 type Options struct {
 	Version  string   // laufende Fassung, zum Beispiel pr-12 oder v0.1.0
 	Problems []string // Probleme mit den Einstellungen, für die Startseite
+	Scanner  Scanner  // freiwillig; ohne ihn gibt es keine Daten und keinen Knopf
 	Logger   *slog.Logger
 }
 
@@ -40,6 +49,10 @@ func New(opts Options) (http.Handler, error) {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", s.handleIndex)
 	mux.HandleFunc("GET /healthz", handleHealth)
+	// Fremde Seiten dürfen das Einlesen nicht auslösen: Der Browser schickt
+	// bei solchen Anfragen Sec-Fetch-Site bzw. Origin mit, dann gibt es 403.
+	// Anfragen ohne diese Kopfzeilen (zum Beispiel wget auf dem Server) gehen durch.
+	mux.Handle("POST /api/einlesen", http.NewCrossOriginProtection().Handler(http.HandlerFunc(s.handleScan)))
 	for path, contentType := range map[string]string{
 		"/logo.svg":  "image/svg+xml",
 		"/style.css": "text/css; charset=utf-8",
@@ -66,10 +79,14 @@ func secure(next http.Handler) http.Handler {
 
 func (s *server) handleIndex(w http.ResponseWriter, _ *http.Request) {
 	var buf bytes.Buffer
-	data := struct {
-		Version  string
-		Problems []string
-	}{s.opts.Version, s.opts.Problems}
+	data := indexData{Version: s.opts.Version, Problems: s.opts.Problems}
+	if s.opts.Scanner != nil {
+		status := s.opts.Scanner.Status()
+		data.CanScan = true
+		data.Running = status.Running
+		data.LastError = status.LastError
+		data.Disks = diskRows(status.Current)
+	}
 	if err := s.index.Execute(&buf, data); err != nil {
 		s.opts.Logger.Error("Die Startseite lässt sich nicht erzeugen", "fehler", err)
 		http.Error(w, "Interner Fehler", http.StatusInternalServerError)
@@ -77,6 +94,21 @@ func (s *server) handleIndex(w http.ResponseWriter, _ *http.Request) {
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	_, _ = w.Write(buf.Bytes())
+}
+
+// handleScan startet ein Einlesen und schickt den Browser zurück zur
+// Startseite. Läuft schon eines, bleibt es bei diesem.
+func (s *server) handleScan(w http.ResponseWriter, r *http.Request) {
+	if s.opts.Scanner == nil {
+		http.Error(w, "Einlesen ist nicht eingerichtet", http.StatusServiceUnavailable)
+		return
+	}
+	if s.opts.Scanner.Start() {
+		s.opts.Logger.Info("Einlesen von Hand gestartet")
+	} else {
+		s.opts.Logger.Info("Einlesen läuft schon; kein zweites gestartet")
+	}
+	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
 
 func handleHealth(w http.ResponseWriter, _ *http.Request) {

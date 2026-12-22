@@ -1,0 +1,119 @@
+package scan
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"sync"
+
+	"github.com/drdanone/speichervisualisierung/internal/config"
+)
+
+// Status ist der Zustand für die Oberfläche.
+type Status struct {
+	Running   bool
+	Current   *Result // letzter fertiger Stand oder nil
+	LastError string  // Problem beim letzten Einlesen oder Speichern
+}
+
+// Runner startet das Einlesen im Hintergrund, immer nur eines zugleich, und
+// hält den letzten fertigen Stand. Ein abgebrochenes Einlesen überschreibt
+// ihn nicht.
+type Runner struct {
+	ctx    context.Context // endet beim Herunterfahren und bricht das Einlesen ab
+	disks  []config.Disk
+	opts   Options
+	save   func(*Result) error
+	logger *slog.Logger
+
+	mu      sync.Mutex
+	running bool
+	current *Result
+	lastErr string
+	wg      sync.WaitGroup
+}
+
+// NewRunner baut einen Runner. initial ist der beim Start geladene Stand
+// (oder nil), loadErr ein Problem beim Laden, das die Seite zeigen soll.
+func NewRunner(ctx context.Context, disks []config.Disk, opts Options, save func(*Result) error, logger *slog.Logger, initial *Result, loadErr error) *Runner {
+	if logger == nil {
+		logger = slog.Default()
+	}
+	r := &Runner{ctx: ctx, disks: disks, opts: opts, save: save, logger: logger, current: initial}
+	if loadErr != nil {
+		// Die genaue Ursache steht im Protokoll; auf der Seite ein deutscher Satz.
+		r.lastErr = "Der gespeicherte Stand ließ sich nicht lesen. Bitte neu einlesen; Einzelheiten stehen im Protokoll."
+	}
+	return r
+}
+
+// Start beginnt ein Einlesen im Hintergrund. false heißt: Es läuft schon eines.
+func (r *Runner) Start() bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.running {
+		return false
+	}
+	r.running = true
+	previous := r.current
+	r.wg.Add(1)
+	go r.run(previous)
+	return true
+}
+
+func (r *Runner) run(previous *Result) {
+	defer r.wg.Done()
+	r.logger.Info("Einlesen beginnt", "platten", len(r.disks))
+	res, err := ScanAll(r.ctx, r.disks, r.opts, previous)
+
+	var problem string
+	switch {
+	case errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded):
+		r.logger.Info("Einlesen abgebrochen; der letzte fertige Stand bleibt")
+		problem = "Das letzte Einlesen wurde abgebrochen."
+	case err != nil:
+		r.logger.Error("Einlesen gescheitert", "fehler", err)
+		problem = "Das letzte Einlesen ist gescheitert. Einzelheiten stehen im Protokoll."
+	default:
+		for _, d := range res.Disks {
+			r.logger.Info("Platte eingelesen", "name", d.Name, "belegt", d.Used, "frei", d.Free,
+				"nicht_lesbar", d.Unreadable, "uebersprungen", d.SkippedCount, "hinweis", d.Error,
+				"dauer", d.Finished.Sub(d.Started).String())
+			// Welche Ordner fehlen, hilft beim Abgleich mit ZimaOS.
+			if len(d.UnreadableSample) > 0 {
+				r.logger.Info("Nicht lesbar (Auswahl)", "name", d.Name, "pfade", d.UnreadableSample)
+			}
+			if len(d.ReadErrorSample) > 0 {
+				r.logger.Warn("Lesefehler der Platte (Auswahl)", "name", d.Name, "anzahl", d.ReadErrors, "pfade", d.ReadErrorSample)
+			}
+			if len(d.Skipped) > 0 {
+				r.logger.Info("Übersprungen, andere Platte oder doppelt eingebunden (Auswahl)", "name", d.Name, "pfade", d.Skipped)
+			}
+		}
+		if saveErr := r.save(res); saveErr != nil {
+			r.logger.Error("Stand lässt sich nicht speichern", "fehler", saveErr)
+			problem = "Das Ergebnis ließ sich nicht speichern. Einzelheiten stehen im Protokoll."
+		}
+		r.logger.Info("Einlesen fertig", "dauer", res.Finished.Sub(res.Started).String())
+	}
+
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if err == nil {
+		r.current = res
+	}
+	r.lastErr = problem
+	r.running = false
+}
+
+// Status liefert den aktuellen Zustand.
+func (r *Runner) Status() Status {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return Status{Running: r.running, Current: r.current, LastError: r.lastErr}
+}
+
+// Wait wartet, bis ein laufendes Einlesen zu Ende ist.
+func (r *Runner) Wait() {
+	r.wg.Wait()
+}
