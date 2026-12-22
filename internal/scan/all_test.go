@@ -114,7 +114,7 @@ func TestAndereGesamtgroesseHeisstNichtErreichbar(t *testing.T) {
 	// Mehr als 1 % Abweichung: vermutlich eine andere Platte eingehängt.
 	res = scanAll(t, []config.Disk{disk(root)}, previousResult("test", root, space.Total*2))
 	got := res.Disks[0]
-	if got.Error != ErrorUnreachable || got.Tree.Size != 42 {
+	if got.Error != ErrorSwapped || got.Tree.Size != 42 {
 		t.Errorf("Abweichung nicht erkannt: Hinweis %q, Baum %+v", got.Error, got.Tree)
 	}
 }
@@ -146,5 +146,83 @@ func TestLeererEinhaengepunktMarkiertKeinePlatteAlsGeteilt(t *testing.T) {
 	}
 	if got := res.Disks[1]; !got.HasData() || got.SharesSpaceWith != "" {
 		t.Errorf("Systemplatte: gelesen %v, SharesSpaceWith %q", got.HasData(), got.SharesSpaceWith)
+	}
+}
+
+func TestGetauschtePlatteWirdBeimZweitenMalUebernommen(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, filepath.Join(root, "datei"), 10_000)
+	disks := []config.Disk{disk(root)}
+	space, err := DiskSpace(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Der letzte Stand stammt von einer halb so großen Platte.
+	first := scanAll(t, disks, previousResult("test", root, space.Total/2))
+	if got := first.Disks[0]; got.Error != ErrorSwapped || got.Tree.Size != 42 {
+		t.Fatalf("erstes Einlesen: Hinweis %q, Baum %+v", got.Error, got.Tree)
+	}
+	// Dieselbe neue Größe ein zweites Mal: Die Platte gilt als getauscht und wird gelesen.
+	second := scanAll(t, disks, first)
+	if got := second.Disks[0]; got.Error != "" || got.Tree.Files != 1 || got.Total != space.Total {
+		t.Fatalf("zweites Einlesen: Hinweis %q, Baum %+v", got.Error, got.Tree)
+	}
+	// Danach läuft es normal weiter.
+	third := scanAll(t, disks, second)
+	if got := third.Disks[0]; got.Error != "" || got.Tree.Files != 1 {
+		t.Errorf("drittes Einlesen: Hinweis %q", got.Error)
+	}
+}
+
+func TestPlattenausfallMittenImEinlesenBehaeltAltenStand(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("Als Administrator ist jeder Ordner lesbar")
+	}
+	root := t.TempDir()
+	writeFile(t, filepath.Join(root, "klein", "datei"), 10_000)
+	writeFile(t, filepath.Join(root, "gross", "datei"), 3_000_000)
+	disks := []config.Disk{disk(root)}
+	good := scanAll(t, disks, nil)
+	if good.Disks[0].Error != "" {
+		t.Fatalf("gutes Einlesen: %q", good.Disks[0].Error)
+	}
+
+	// Der große Ordner ist plötzlich nicht mehr lesbar, wie bei einer
+	// Platte, die mitten im Einlesen ausfällt.
+	locked := filepath.Join(root, "gross")
+	if err := os.Chmod(locked, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(locked, 0o755) })
+
+	broken := scanAll(t, disks, good)
+	got := broken.Disks[0]
+	if got.Error != ErrorIncomplete {
+		t.Errorf("Hinweis %q statt %q", got.Error, ErrorIncomplete)
+	}
+	if !got.HasData() || got.Tree.Size != good.Disks[0].Tree.Size {
+		t.Error("Der letzte gute Stand wurde ersetzt")
+	}
+
+	// Bleibt es beim nächsten Mal so, gilt der neue Stand.
+	accepted := scanAll(t, disks, broken)
+	if got := accepted.Disks[0]; got.Error != "" || got.Tree.Size >= good.Disks[0].Tree.Size || got.Unreadable != 1 {
+		t.Errorf("zweites Einlesen nicht übernommen: Hinweis %q, nicht lesbar %d", got.Error, got.Unreadable)
+	}
+}
+
+func TestGeloeschteDatenGeltenNichtAlsAusfall(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, filepath.Join(root, "klein", "datei"), 10_000)
+	writeFile(t, filepath.Join(root, "gross", "datei"), 3_000_000)
+	disks := []config.Disk{disk(root)}
+	good := scanAll(t, disks, nil)
+	if err := os.RemoveAll(filepath.Join(root, "gross")); err != nil {
+		t.Fatal(err)
+	}
+	after := scanAll(t, disks, good)
+	if got := after.Disks[0]; got.Error != "" || got.Tree.Size >= good.Disks[0].Tree.Size {
+		t.Errorf("Gelöschte Daten wurden als Ausfall gewertet: %q", got.Error)
 	}
 }

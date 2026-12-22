@@ -69,8 +69,8 @@ func diskRows(res *scan.Result) []diskRow {
 		if d.HasData() && d.Unreadable > 0 {
 			row.Notes = append(row.Notes, fmt.Sprintf("%d Ordner oder Dateien nicht lesbar, nicht mitgezählt", d.Unreadable))
 		}
-		if d.HasData() && len(d.Skipped) > 0 {
-			row.Notes = append(row.Notes, fmt.Sprintf("%d Ordner auf anderen Platten übersprungen", len(d.Skipped)))
+		if d.HasData() && d.SkippedCount > 0 {
+			row.Notes = append(row.Notes, fmt.Sprintf("%d Ordner übersprungen (auf einer anderen Platte oder doppelt eingebunden)", d.SkippedCount))
 		}
 		rows = append(rows, row)
 	}

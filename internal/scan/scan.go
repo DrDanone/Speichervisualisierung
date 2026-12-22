@@ -95,12 +95,12 @@ func Scan(ctx context.Context, disk config.Disk, opts Options) (*DiskResult, err
 	}
 	rootStat, ok := info.Sys().(*syscall.Stat_t)
 	if !ok {
-		res.Error = "Platte nicht lesbar: keine Angaben zur Datei"
+		res.Error = errorNotReadable
 		return finish()
 	}
 	entries, err := os.ReadDir(disk.Path)
 	if err != nil {
-		res.Error = "Platte nicht lesbar: " + err.Error()
+		res.Error = rootError(err)
 		return finish()
 	}
 	// Ein leerer Ordner ist vermutlich der Einhängepunkt ohne Platte: Sonst
@@ -111,7 +111,7 @@ func Scan(ctx context.Context, disk config.Disk, opts Options) (*DiskResult, err
 	}
 	space, err := DiskSpace(disk.Path)
 	if err != nil {
-		res.Error = "Platte nicht lesbar: " + err.Error()
+		res.Error = rootError(err)
 		return finish()
 	}
 	res.Total, res.Free, res.Used, res.Reserved = space.Total, space.Free, space.Used, space.Reserved
@@ -128,6 +128,12 @@ func Scan(ctx context.Context, disk config.Disk, opts Options) (*DiskResult, err
 	if err != nil {
 		return nil, err
 	}
+	// Ist die Platte während des Einlesens verschwunden (ausgehängt,
+	// ausgefallen, getauscht), ist der Baum nur ein halbes Ergebnis.
+	if !sameDiskAsBefore(disk.Path, rootStat, space.Total) {
+		*res = DiskResult{Name: disk.Name, Label: disk.Label, Path: disk.Path, Started: res.Started, Error: ErrorUnreachable}
+		return finish()
+	}
 	root.Name = disk.Label
 	res.Tree = root
 	res.TopFiles = w.top.sorted()
@@ -137,12 +143,32 @@ func Scan(ctx context.Context, disk config.Disk, opts Options) (*DiskResult, err
 	return finish()
 }
 
+// errorNotReadable steht in DiskResult.Error, wenn der Ordner der Platte
+// da ist, aber nicht gelesen werden kann.
+const errorNotReadable = "Platte nicht lesbar (fehlendes Leserecht oder Fehler der Platte)"
+
 // rootError beschreibt, warum der Ordner einer Platte nicht zu lesen ist.
+// Die genaue Ursache vom System (englisch) gehört nicht auf die Seite.
 func rootError(err error) string {
 	if err == nil || errors.Is(err, fs.ErrNotExist) {
 		return ErrorUnreachable // fehlt oder ist kein Ordner
 	}
-	return "Platte nicht lesbar: " + err.Error()
+	return errorNotReadable
+}
+
+// sameDiskAsBefore prüft nach dem Durchlauf, ob unter dem Pfad noch
+// dieselbe Platte hängt: gleiches Gerät, nicht leer, gleiche Gesamtgröße.
+func sameDiskAsBefore(dir string, before *syscall.Stat_t, total int64) bool {
+	info, err := os.Stat(dir)
+	if err != nil {
+		return false
+	}
+	st, ok := info.Sys().(*syscall.Stat_t)
+	if !ok || st.Dev != before.Dev || st.Ino != before.Ino || emptyDir(dir) {
+		return false
+	}
+	space, err := DiskSpace(dir)
+	return err == nil && !deviates(space.Total, total)
 }
 
 type walker struct {
@@ -291,6 +317,7 @@ func (w *walker) unreadable(rel string) {
 }
 
 func (w *walker) skip(rel string) {
+	w.res.SkippedCount++
 	if len(w.res.Skipped) < maxSample {
 		w.res.Skipped = append(w.res.Skipped, rel)
 	}

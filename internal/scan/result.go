@@ -19,6 +19,15 @@ const (
 // nicht eingehängt ist.
 const ErrorUnreachable = "Platte nicht erreichbar"
 
+// ErrorSwapped steht in DiskResult.Error, wenn die Platte eine andere
+// Gesamtgröße hat als beim letzten fertigen Stand.
+const ErrorSwapped = "Platte nicht erreichbar oder getauscht (andere Größe als beim letzten Mal); bleibt die Größe beim nächsten Einlesen gleich, wird sie übernommen"
+
+// ErrorIncomplete steht in DiskResult.Error, wenn auf einmal viel weniger
+// lesbar war als beim letzten Mal, etwa weil die Platte mitten im
+// Einlesen ausgefallen ist.
+const ErrorIncomplete = "Einlesen unvollständig: viele Ordner waren auf einmal nicht lesbar, vielleicht ist die Platte kurz ausgefallen; bleibt es beim nächsten Einlesen so, gilt der neue Stand"
+
 // Node ist ein Ordner oder eine Datei im Ordnerbaum. Die kurzen JSON-Namen
 // halten die gespeicherte Datei bei Millionen Einträgen klein.
 type Node struct {
@@ -59,11 +68,18 @@ type DiskResult struct {
 
 	Unreadable       int64    `json:"unreadable"`
 	UnreadableSample []string `json:"unreadableSample,omitempty"`
-	Skipped          []string `json:"skipped,omitempty"` // Ordner auf einer anderen Platte
+	Skipped          []string `json:"skipped,omitempty"` // die ersten übersprungenen Ordner
+	SkippedCount     int64    `json:"skippedCount"`      // Ordner auf einer anderen Platte oder doppelt eingebunden
 
 	SameAs          string `json:"sameAs,omitempty"`          // derselbe Ordner wie diese Platte, nicht erneut gelesen
 	SharesSpaceWith string `json:"sharesSpaceWith,omitempty"` // gleiches Dateisystem, anderer Ordner
 	Error           string `json:"error,omitempty"`           // zum Beispiel ErrorUnreachable
+
+	// Größen, die beim letzten Einlesen gesehen, aber nicht übernommen
+	// wurden (ErrorSwapped bzw. ErrorIncomplete). Sieht das nächste
+	// Einlesen dieselbe Größe, gilt sie.
+	SeenTotal int64 `json:"seenTotal,omitempty"`
+	SeenSize  int64 `json:"seenSize,omitempty"`
 
 	Started  time.Time `json:"started"`
 	Finished time.Time `json:"finished"`

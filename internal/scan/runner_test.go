@@ -88,13 +88,13 @@ func TestSpeicherfehlerWirdGemeldet(t *testing.T) {
 	writeFile(t, filepath.Join(root, "datei"), 10)
 	r := NewRunner(context.Background(), []config.Disk{disk(root)}, Options{},
 		func(*Result) error { return errors.New("Platte voll") }, quietLogger(), nil, errors.New("alter Stand kaputt"))
-	if st := r.Status(); st.LastError != "alter Stand kaputt" {
+	if st := r.Status(); !strings.Contains(st.LastError, "gespeicherte Stand ließ sich nicht lesen") || strings.Contains(st.LastError, "kaputt") {
 		t.Errorf("Ladefehler nicht im Status: %q", st.LastError)
 	}
 	r.Start()
 	r.Wait()
 	st := r.Status()
-	if !strings.Contains(st.LastError, "Platte voll") {
+	if !strings.Contains(st.LastError, "ließ sich nicht speichern") || strings.Contains(st.LastError, "Platte voll") {
 		t.Errorf("Meldung %q", st.LastError)
 	}
 	if st.Current == nil {

@@ -379,3 +379,26 @@ func TestLeererOderFehlenderOrdnerIstNichtErreichbar(t *testing.T) {
 		})
 	}
 }
+
+func TestPlatteVerschwindetWaehrendDesEinlesens(t *testing.T) {
+	base := t.TempDir()
+	root := filepath.Join(base, "platte")
+	writeFile(t, filepath.Join(root, "a", "datei"), 10_000)
+	writeFile(t, filepath.Join(root, "b", "datei"), 10_000)
+	gone := false
+	opts := Options{ProgressInterval: 1, Progress: func(int64, int64) {
+		if !gone {
+			gone = true
+			if err := os.Rename(root, root+"-weg"); err != nil {
+				t.Error(err)
+			}
+		}
+	}}
+	res, err := Scan(context.Background(), disk(root), opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Error != ErrorUnreachable || res.Tree != nil || res.Total != 0 {
+		t.Errorf("Hinweis %q, Baum %v, gesamt %d: Ein halbes Ergebnis gilt als gültig", res.Error, res.Tree, res.Total)
+	}
+}

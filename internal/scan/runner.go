@@ -41,7 +41,8 @@ func NewRunner(ctx context.Context, disks []config.Disk, opts Options, save func
 	}
 	r := &Runner{ctx: ctx, disks: disks, opts: opts, save: save, logger: logger, current: initial}
 	if loadErr != nil {
-		r.lastErr = loadErr.Error()
+		// Die genaue Ursache steht im Protokoll; auf der Seite ein deutscher Satz.
+		r.lastErr = "Der gespeicherte Stand ließ sich nicht lesen. Bitte neu einlesen; Einzelheiten stehen im Protokoll."
 	}
 	return r
 }
@@ -72,15 +73,23 @@ func (r *Runner) run(previous *Result) {
 		problem = "Das letzte Einlesen wurde abgebrochen."
 	case err != nil:
 		r.logger.Error("Einlesen gescheitert", "fehler", err)
-		problem = "Das letzte Einlesen ist gescheitert: " + err.Error()
+		problem = "Das letzte Einlesen ist gescheitert. Einzelheiten stehen im Protokoll."
 	default:
 		for _, d := range res.Disks {
 			r.logger.Info("Platte eingelesen", "name", d.Name, "belegt", d.Used, "frei", d.Free,
-				"nicht_lesbar", d.Unreadable, "hinweis", d.Error, "dauer", d.Finished.Sub(d.Started).String())
+				"nicht_lesbar", d.Unreadable, "uebersprungen", d.SkippedCount, "hinweis", d.Error,
+				"dauer", d.Finished.Sub(d.Started).String())
+			// Welche Ordner fehlen, hilft beim Abgleich mit ZimaOS.
+			if len(d.UnreadableSample) > 0 {
+				r.logger.Info("Nicht lesbar (Auswahl)", "name", d.Name, "pfade", d.UnreadableSample)
+			}
+			if len(d.Skipped) > 0 {
+				r.logger.Info("Übersprungen, andere Platte oder doppelt eingebunden (Auswahl)", "name", d.Name, "pfade", d.Skipped)
+			}
 		}
 		if saveErr := r.save(res); saveErr != nil {
 			r.logger.Error("Stand lässt sich nicht speichern", "fehler", saveErr)
-			problem = "Das Ergebnis ließ sich nicht speichern: " + saveErr.Error()
+			problem = "Das Ergebnis ließ sich nicht speichern. Einzelheiten stehen im Protokoll."
 		}
 		r.logger.Info("Einlesen fertig", "dauer", res.Finished.Sub(res.Started).String())
 	}

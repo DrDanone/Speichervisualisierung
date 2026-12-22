@@ -2,6 +2,8 @@ package scan
 
 import (
 	"context"
+	"errors"
+	"io"
 	"os"
 	"syscall"
 	"time"
@@ -13,6 +15,11 @@ import (
 // Anteil vom letzten fertigen Stand ab, ist vermutlich eine andere Platte
 // (oder gar keine) eingehängt.
 const maxTotalDeviation = 0.01
+
+// maxIncompleteShare: Findet ein Einlesen weniger als diesen Anteil des
+// letzten Stands und waren dabei mehr Einträge nicht lesbar, gilt es als
+// unvollständig.
+const maxIncompleteShare = 0.5
 
 // ScanAll liest alle Platten nacheinander (das schont die Festplatten).
 // previous ist der letzte fertige Stand oder nil. Ist eine Platte nicht
@@ -52,9 +59,17 @@ func ScanAll(ctx context.Context, disks []config.Disk, opts Options, previous *R
 			})
 			continue
 		}
-		if prev != nil {
-			if space, err := DiskSpace(disk.Path); err == nil && deviates(space.Total, prev.Total) {
-				res.Disks = append(res.Disks, unreachable(disk, prev, ErrorUnreachable))
+		// Andere Gesamtgröße als beim letzten fertigen Stand: vermutlich
+		// eine andere (oder gar keine) Platte. Erst wenn zwei Einlesen
+		// hintereinander dieselbe neue Größe sehen, gilt sie als getauscht.
+		// Einen leeren Einhängepunkt meldet Scan selbst als nicht erreichbar.
+		if prev != nil && !emptyDir(disk.Path) {
+			space, err := DiskSpace(disk.Path)
+			if err == nil && deviates(space.Total, prev.Total) &&
+				(prev.SeenTotal == 0 || deviates(space.Total, prev.SeenTotal)) {
+				kept := unreachable(disk, prev, ErrorSwapped)
+				kept.SeenTotal = space.Total
+				res.Disks = append(res.Disks, kept)
 				continue
 			}
 		}
@@ -65,6 +80,16 @@ func ScanAll(ctx context.Context, disks []config.Disk, opts Options, previous *R
 		}
 		if dr.Error != "" {
 			res.Disks = append(res.Disks, unreachable(disk, prev, dr.Error))
+			continue
+		}
+		// Auf einmal viel weniger lesbar als beim letzten Mal: Vermutlich
+		// ist die Platte mitten im Einlesen ausgefallen. Der alte Stand
+		// bleibt, bis ein zweites Einlesen dasselbe ergibt.
+		if prev != nil && incomplete(dr, prev) &&
+			(prev.SeenSize == 0 || deviates(dr.Tree.Size, prev.SeenSize)) {
+			kept := unreachable(disk, prev, ErrorIncomplete)
+			kept.SeenSize = dr.Tree.Size
+			res.Disks = append(res.Disks, kept)
 			continue
 		}
 		// Nur gelesene Platten merken: Ein leerer Einhängepunkt liegt auf
@@ -83,6 +108,24 @@ func ScanAll(ctx context.Context, disks []config.Disk, opts Options, previous *R
 	return res, nil
 }
 
+// incomplete sagt, ob ein Einlesen deutlich weniger gefunden hat als das
+// letzte und dabei mehr nicht lesbare Einträge hatte. Gelöschte Daten
+// allein lösen das nicht aus.
+func incomplete(dr, prev *DiskResult) bool {
+	return dr.Unreadable > prev.Unreadable && float64(dr.Tree.Size) < maxIncompleteShare*float64(prev.Tree.Size)
+}
+
+// emptyDir sagt, ob ein Ordner lesbar und leer ist.
+func emptyDir(dir string) bool {
+	f, err := os.Open(dir)
+	if err != nil {
+		return false
+	}
+	defer f.Close()
+	names, err := f.Readdirnames(1)
+	return len(names) == 0 && errors.Is(err, io.EOF)
+}
+
 // unreachable liefert das Ergebnis für eine Platte, die nicht gelesen werden
 // konnte: den letzten fertigen Stand mit Hinweis, sonst ein leeres Ergebnis.
 func unreachable(disk config.Disk, prev *DiskResult, reason string) *DiskResult {
@@ -90,6 +133,7 @@ func unreachable(disk config.Disk, prev *DiskResult, reason string) *DiskResult 
 		kept := *prev
 		kept.Name, kept.Label, kept.Path = disk.Name, disk.Label, disk.Path
 		kept.Error = reason
+		kept.SeenTotal, kept.SeenSize = 0, 0
 		return &kept
 	}
 	now := time.Now()
