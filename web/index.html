@@ -11,7 +11,7 @@
   </head>
   <body>
     <main>
-      <img src="/logo.svg" alt="Logo: Ringgrafik" width="96" height="96">
+      <img src="/logo.svg" alt="Logo: Ringgrafik" width="72" height="72">
       <h1>Speicher</h1>
       {{if .Problems}}
       <section class="problems" role="alert">
@@ -25,20 +25,22 @@
       {{if .Stand}}<p class="stand">Stand: {{.Stand}}</p>{{end}}
       {{if .NextScan}}<p class="next">Nächstes Einlesen: {{.NextScan}}</p>{{end}}
       {{if .LastError}}<p class="problems" role="alert">{{.LastError}}</p>{{end}}
-      {{if .Disks}}
-      <table class="disks">
-        <thead>
-          <tr><th>Platte</th><th>Belegt</th><th>Frei</th><th>Gesamt</th><th>Stand</th></tr>
-        </thead>
-        <tbody>
-          {{range .Disks}}
-          <tr>
-            <td>{{.Label}}{{range .Notes}}<br><small>{{.}}</small>{{end}}</td>
-            <td>{{.Used}}</td><td>{{.Free}}</td><td>{{.Total}}</td><td>{{.Stand}}</td>
-          </tr>
+      {{with .Total}}
+      <section class="total" aria-labelledby="total">
+        <h2 id="total">Gesamt</h2>
+        {{template "meter" .Meter}}
+        <p class="numbers">{{.Text}}</p>
+        <ul class="legend">
+          {{range .Meter.Segments}}<li><span class="swatch {{.Class}}" aria-hidden="true"></span>{{.Title}}</li>
           {{end}}
-        </tbody>
-      </table>
+        </ul>
+      </section>
+      {{end}}
+      {{if .Disks}}
+      <ul class="disks">
+        {{range .Disks}}<li>{{template "card" .}}</li>
+        {{end}}
+      </ul>
       {{else if not .Problems}}
       <p>Noch keine Daten eingelesen.</p>
       {{end}}

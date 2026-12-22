@@ -106,6 +106,7 @@ func ScanAll(ctx context.Context, disks []config.Disk, opts Options, previous *R
 		}
 		res.Disks = append(res.Disks, dr)
 	}
+	keepSharedSpace(res, previous)
 	// Auch ein Abbruch kurz vor Schluss zählt: Dann bleibt der alte Stand.
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -114,13 +115,33 @@ func ScanAll(ctx context.Context, disks []config.Disk, opts Options, previous *R
 	return res, nil
 }
 
+// keepSharedSpace hält fest, dass zwei Ordner auf derselben Platte liegen,
+// auch wenn die erste diesmal gescheitert ist und ihren alten Stand zeigt.
+// Sonst zählte die Summe den Platz doppelt.
+func keepSharedSpace(res, previous *Result) {
+	for _, d := range res.Disks {
+		prev := previous.Disk(d.Name)
+		if d.SharesSpaceWith != "" || d.Error != "" || prev == nil || prev.SharesSpaceWith == "" {
+			continue
+		}
+		if first := res.Disk(prev.SharesSpaceWith); first.HasData() && first.Error != "" {
+			d.SharesSpaceWith = first.Name
+		}
+	}
+}
+
 // mostlyMissing: Schon wenige Lesefehler können fast alles verschlucken,
 // wenn viel in den betroffenen Ordnern liegt. Fehlt dann mehr als die Hälfte,
-// bleibt der alte Stand. Nicht bei einer getauschten Platte (andere Größe):
-// Die darf viel leerer sein als die alte.
+// bleibt der alte Stand. Ist aber auch der belegte Platz laut System ähnlich
+// stark gesunken, wurde wirklich gelöscht: Sonst bliebe eine Platte mit einer
+// dauerhaft defekten Stelle für immer auf dem alten Stand. Nicht bei einer
+// getauschten Platte (andere Größe): Die darf viel leerer sein als die alte.
 func mostlyMissing(dr, prev *DiskResult) bool {
-	return dr.Error == "" && dr.ReadErrors > 0 && prev != nil &&
-		!deviates(dr.Total, prev.Total) && dr.Tree.Size < prev.Tree.Size/2
+	if dr.Error != "" || dr.ReadErrors == 0 || prev == nil || deviates(dr.Total, prev.Total) {
+		return false
+	}
+	missing := prev.Tree.Size - dr.Tree.Size
+	return dr.Tree.Size < prev.Tree.Size/2 && prev.Used-dr.Used < missing/2
 }
 
 // emptyDir sagt, ob ein Ordner lesbar und leer ist.

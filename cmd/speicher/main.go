@@ -108,6 +108,7 @@ func serve(getenv func(string) string, logOut io.Writer) int {
 	for _, d := range cfg.Disks {
 		logger.Info("Platte eingetragen", "name", d.Name, "anzeigename", d.Label, "pfad", d.Path)
 	}
+	logScanPause(logger, cfg.ScanPause)
 
 	// Endet bei SIGTERM (Herunterfahren des Containers); ein laufendes
 	// Einlesen bricht dann ab.
@@ -126,10 +127,7 @@ func serve(getenv func(string) string, logOut io.Writer) int {
 		func(res *scan.Result) error { return saveResult(cfg.DataDir, res, logger) },
 		logger, initial, loadErr)
 
-	schedule := scheduler.Options{At: cfg.ScanAt, Location: cfg.Location, Start: runner.Start, Logger: logger}
-	if initial != nil {
-		schedule.LastScan = initial.Finished
-	}
+	schedule := scheduleOptions(cfg, initial, runner.Start, logger)
 	nextScan := func() time.Time {
 		next, err := scheduler.NextRun(time.Now(), cfg.ScanAt, cfg.Location)
 		if err != nil {
@@ -186,6 +184,24 @@ func serve(getenv func(string) string, logOut io.Writer) int {
 	runner.Wait()
 	logger.Info("Speicher beendet")
 	return 0
+}
+
+// logScanPause meldet die Bremse, damit eine versehentlich im echten Betrieb
+// gesetzte sofort auffällt.
+func logScanPause(logger *slog.Logger, pause time.Duration) {
+	if pause > 0 {
+		logger.Warn("Das Einlesen wird gebremst (EINLESEN_PAUSE_MS); gedacht nur für die Testfassung", "pause_je_ordner", pause.String())
+	}
+}
+
+// scheduleOptions baut den Zeitplan. Der gespeicherte Stand geht mit, damit
+// ein verpasstes Einlesen nachgeholt wird.
+func scheduleOptions(cfg config.Config, initial *scan.Result, start func() bool, logger *slog.Logger) scheduler.Options {
+	opts := scheduler.Options{At: cfg.ScanAt, Location: cfg.Location, Start: start, Logger: logger}
+	if initial != nil {
+		opts.LastScan = initial.Finished
+	}
+	return opts
 }
 
 // saveResult speichert den Stand und hängt ihn an den Verlauf an. Ein Fehler

@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{.Disk.Label}} – Speicher</title>
+    <link rel="icon" href="/logo.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/style.css">
+  </head>
+  <body>
+    <main>
+      <p class="back"><a href="/">Zurück zur Übersicht</a></p>
+      {{template "card" .Disk}}
+      <p class="hint">Die Ansicht der Ordner dieser Platte folgt in einer späteren Fassung.</p>
+    </main>
+    <footer>Fassung {{.Version}}</footer>
+  </body>
+</html>

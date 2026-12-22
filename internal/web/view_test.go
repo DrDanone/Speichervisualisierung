@@ -110,13 +110,13 @@ func TestStartseiteZeigtPlatten(t *testing.T) {
 	body := get(t, handler, http.MethodGet, "/").Body.String()
 	for _, want := range []string{
 		"HDD 1", "1,2 TB", "2,8 TB", "4,0 TB", "21.12.2026, 03:12 Uhr",
-		"3 Ordner oder Dateien nicht lesbar",
+		"In 3 Ordnern durfte das Programm nicht lesen",
 		"120 Ordner übersprungen",
 		"2 Lesefehler beim Einlesen",
 		"HDD &lt;2&gt;", "liegt auf derselben Platte wie HDD 1",
-		"HDD 3", "Platte nicht erreichbar",
+		"HDD 3", `href="/platte/hdd3"`,
 		"teilt sich den Platz mit HDD 1",
-		"Stand vom 21.12.2026, 03:12 Uhr; letztes Einlesen gescheitert: Platte nicht erreichbar",
+		"Platte war beim letzten Einlesen nicht erreichbar", "Die Zahlen zeigen den Stand vom 21.12.2026, 03:12 Uhr.",
 		`action="/api/einlesen"`, "Jetzt neu einlesen",
 	} {
 		if !strings.Contains(body, want) {

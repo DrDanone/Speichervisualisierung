@@ -88,6 +88,16 @@ type DiskResult struct {
 	Finished time.Time `json:"finished"`
 }
 
+// Unreachable sagt, ob die Platte beim letzten Einlesen nicht erreichbar war
+// (nicht eingehängt, getauscht oder gar nicht zu öffnen).
+func (d *DiskResult) Unreachable() bool {
+	switch d.Error {
+	case ErrorUnreachable, ErrorSwapped, errorNotReadable:
+		return true
+	}
+	return false
+}
+
 // Result ist ein vollständiges Einlesen aller Platten.
 type Result struct {
 	Format   int           `json:"format"`

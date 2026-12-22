@@ -36,7 +36,7 @@ type Options struct {
 
 type server struct {
 	opts  Options
-	index *template.Template
+	pages *template.Template
 	files fs.FS
 }
 
@@ -49,15 +49,17 @@ func New(opts Options) (http.Handler, error) {
 	if opts.Now == nil {
 		opts.Now = time.Now
 	}
-	tmpl, err := template.ParseFS(siteFiles.Files, "index.html")
+	tmpl, err := template.ParseFS(siteFiles.Files, "index.html", "platte.html", "teile.html")
 	if err != nil {
-		return nil, fmt.Errorf("Seite index.html laden: %w", err)
+		return nil, fmt.Errorf("Seiten laden: %w", err)
 	}
-	s := &server{opts: opts, index: tmpl, files: siteFiles.Files}
+	s := &server{opts: opts, pages: tmpl, files: siteFiles.Files}
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", s.handleIndex)
 	mux.HandleFunc("GET /healthz", handleHealth)
+	mux.HandleFunc("GET /platte/{name}", s.handleDisk)
+	mux.HandleFunc("GET /api/uebersicht", s.handleOverview)
 	// Fremde Seiten dürfen das Einlesen nicht auslösen: Der Browser schickt
 	// bei solchen Anfragen Sec-Fetch-Site bzw. Origin mit, dann gibt es 403.
 	// Anfragen ohne diese Kopfzeilen (zum Beispiel wget auf dem Server) gehen durch.
@@ -90,7 +92,6 @@ func secure(next http.Handler) http.Handler {
 }
 
 func (s *server) handleIndex(w http.ResponseWriter, _ *http.Request) {
-	var buf bytes.Buffer
 	data := indexData{Version: s.opts.Version, Problems: s.opts.Problems}
 	if s.opts.Scanner != nil {
 		status := s.opts.Scanner.Status()
@@ -102,10 +103,34 @@ func (s *server) handleIndex(w http.ResponseWriter, _ *http.Request) {
 			data.NextScan = formatNext(s.opts.NextScan(), s.opts.Now())
 		}
 		data.LastError = status.LastError
-		data.Disks = diskRows(status.Current)
+		data.Total = totalView(status.Current)
+		data.Disks = diskCards(status.Current)
 	}
-	if err := s.index.Execute(&buf, data); err != nil {
-		s.opts.Logger.Error("Die Startseite lässt sich nicht erzeugen", "fehler", err)
+	s.render(w, "index.html", data)
+}
+
+// handleDisk zeigt die Seite einer einzelnen Platte.
+func (s *server) handleDisk(w http.ResponseWriter, r *http.Request) {
+	var cards []diskCard
+	if s.opts.Scanner != nil {
+		cards = diskCards(s.opts.Scanner.Status().Current)
+	}
+	for _, card := range cards {
+		if card.Name == r.PathValue("name") {
+			card.Link = "" // die Karte zeigt nicht auf sich selbst
+			s.render(w, "platte.html", diskData{Version: s.opts.Version, Disk: card})
+			return
+		}
+	}
+	http.NotFound(w, r)
+}
+
+// render erzeugt die Seite erst vollständig, damit ein Fehler keine halbe
+// Seite hinterlässt.
+func (s *server) render(w http.ResponseWriter, page string, data any) {
+	var buf bytes.Buffer
+	if err := s.pages.ExecuteTemplate(&buf, page, data); err != nil {
+		s.opts.Logger.Error("Die Seite lässt sich nicht erzeugen", "seite", page, "fehler", err)
 		http.Error(w, "Interner Fehler", http.StatusInternalServerError)
 		return
 	}
@@ -188,6 +213,44 @@ func (s *server) handleStatus(w http.ResponseWriter, _ *http.Request) {
 	})
 	if err != nil {
 		s.opts.Logger.Warn("Zustand lässt sich nicht senden", "fehler", err)
+	}
+}
+
+// overviewJSON ist die Antwort von GET /api/uebersicht; Größen in Bytes.
+type overviewJSON struct {
+	Total int64          `json:"gesamt"`
+	Used  int64          `json:"belegt"`
+	Free  int64          `json:"frei"`
+	Disks []overviewDisk `json:"platten"`
+}
+
+type overviewDisk struct {
+	Name       string `json:"name"`
+	Label      string `json:"label"`
+	Total      int64  `json:"gesamt"`
+	Used       int64  `json:"belegt"`
+	Free       int64  `json:"frei"`
+	Unreadable int64  `json:"nichtLesbar"`
+	SameAs     string `json:"gleichWie"`
+}
+
+func (s *server) handleOverview(w http.ResponseWriter, _ *http.Request) {
+	var res *scan.Result
+	if s.opts.Scanner != nil {
+		res = s.opts.Scanner.Status().Current
+	}
+	sum := scan.Summarize(res)
+	out := overviewJSON{Total: sum.Total, Used: sum.Used, Free: sum.Free, Disks: []overviewDisk{}}
+	if res != nil {
+		for _, d := range res.Disks {
+			out.Disks = append(out.Disks, overviewDisk{Name: d.Name, Label: d.Label, Total: d.Total,
+				Used: d.Used, Free: d.Free, Unreadable: d.Unreadable, SameAs: d.SameAs})
+		}
+	}
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	if err := json.NewEncoder(w).Encode(out); err != nil {
+		s.opts.Logger.Warn("Übersicht lässt sich nicht senden", "fehler", err)
 	}
 }
 

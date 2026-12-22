@@ -39,11 +39,14 @@ type Runner struct {
 	lastErr string
 	wg      sync.WaitGroup
 
-	cancel  context.CancelFunc // bricht das laufende Einlesen ab
-	disk    string
-	files   int64
-	bytes   int64
-	started time.Time
+	cancel context.CancelFunc // bricht das laufende Einlesen ab
+	// cancelled: Abbrechen wurde angenommen. saving: Das Ergebnis wird schon
+	// gespeichert, Abbrechen käme zu spät.
+	cancelled, saving bool
+	disk              string
+	files             int64
+	bytes             int64
+	started           time.Time
 }
 
 // NewRunner baut einen Runner. initial ist der beim Start geladene Stand
@@ -68,6 +71,7 @@ func (r *Runner) Start() bool {
 		return false
 	}
 	r.running = true
+	r.cancelled, r.saving = false, false
 	r.disk, r.files, r.bytes, r.started = "", 0, 0, time.Now()
 	ctx, cancel := context.WithCancel(r.ctx)
 	r.cancel = cancel
@@ -76,13 +80,15 @@ func (r *Runner) Start() bool {
 	return true
 }
 
-// Cancel bricht das laufende Einlesen ab. false heißt: Es läuft keines.
+// Cancel bricht das laufende Einlesen ab. false heißt: Es läuft keines, oder
+// das fertige Ergebnis wird schon gespeichert.
 func (r *Runner) Cancel() bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if !r.running {
+	if !r.running || r.saving {
 		return false
 	}
+	r.cancelled = true
 	r.cancel()
 	return true
 }
@@ -103,6 +109,15 @@ func (r *Runner) run(ctx context.Context, cancel context.CancelFunc, previous *R
 	}
 	r.logger.Info("Einlesen beginnt", "platten", len(r.disks))
 	res, err := ScanAll(ctx, r.disks, opts, previous)
+
+	// Ab hier entscheidet sich unter der Sperre, ob das Ergebnis gilt: Ein
+	// angenommener Abbruch verwirft es, ein späterer wird abgelehnt.
+	r.mu.Lock()
+	if err == nil && r.cancelled {
+		err = context.Canceled
+	}
+	r.saving = err == nil
+	r.mu.Unlock()
 
 	var problem string
 	switch {

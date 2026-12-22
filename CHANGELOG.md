@@ -6,6 +6,13 @@ Hier steht pro Version, was neu ist, was behoben wurde und was sich geändert ha
 
 ### Neu
 
+- Die Startseite zeigt oben die Summe über alle Festplatten mit einem großen Balken und farbigen Abschnitten je Platte, darunter je Platte eine Karte mit Balken, Zahlen und Füllstand. Ab 90 % ist eine Platte als „fast voll“ gekennzeichnet (orange, ab 95 % rot). Liegen zwei Einträge auf derselben Platte, zählt sie in der Summe nur einmal.
+- Jede Platte hat eine eigene Seite, die sich mit einem Klick auf ihre Karte öffnet.
+- War eine Platte beim letzten Einlesen nicht erreichbar, sagt ihre Karte das deutlich und was zu tun ist.
+- Die Seite passt sich dem hellen oder dunklen Aussehen des Geräts an und ist auch auf dem Handy gut lesbar.
+- Unter `/api/uebersicht` stehen dieselben Zahlen für andere Programme bereit (JSON).
+- Hat eine Platte eine dauerhaft defekte Stelle und wird viel gelöscht, wird der neue Stand jetzt übernommen.
+- „Abbrechen“ wird nicht mehr angenommen, wenn das Ergebnis schon gespeichert wird. Ist die Bremse der Testfassung eingeschaltet, steht das beim Start im Protokoll.
 - Das Programm liest die Festplatten ein: Es zählt, wie viel Platz jeder Ordner belegt, und merkt sich je Platte die 100 größten Dateien. Es folgt keinen Verknüpfungen, zählt Dateien mit mehreren Namen nur einmal, geht nicht auf andere Platten über und überspringt nicht lesbare Ordner, statt abzubrechen.
 - Die Startseite zeigt nach dem Einlesen je Platte belegt, frei, gesamt und den Stand (Datum und Uhrzeit). Die Größen sind wie im Finder und in ZimaOS gerechnet (1 TB = 1000 GB).
 - Das Einlesen läuft jede Nacht von selbst (Uhrzeit `EINLESEN_UM`, Standard 03:00). War der Server oder die App zu dieser Zeit aus, wird es beim nächsten Start nachgeholt.

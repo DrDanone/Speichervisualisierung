@@ -330,6 +330,9 @@ func TestWenigeLesefehlerMitFastLeeremBaumBehaltenAltenStand(t *testing.T) {
 	}
 	disks := []config.Disk{disk(root)}
 	good := scanAll(t, disks, nil)
+	// Der belegte Platz ist nicht gesunken; fest gesetzt, weil andere Tests
+	// nebenher auf demselben Dateisystem schreiben und löschen.
+	good.Disks[0].Used = 0
 	opts := Options{readDir: failingReadDir(root, syscall.EIO, "Daten/a", "Daten/b", "Daten/c")}
 	got := scanAllWith(t, disks, opts, good)
 	if got.Error != ErrorReadErrors || got.Tree.Size != good.Disks[0].Tree.Size {
@@ -378,5 +381,65 @@ func TestEineAusgefallenePlatteLaesstDieAnderenGueltig(t *testing.T) {
 	}
 	if got := res.Disks[1]; got.Error != "" || got.Tree.Files != 2 {
 		t.Errorf("andere Platte: %q, %d Dateien", got.Error, got.Tree.Files)
+	}
+}
+
+// Eine Platte mit dauerhaft defekter Stelle, von der viel gelöscht wurde.
+func TestDefekteStelleUndVielGeloeschtWirdUebernommen(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, filepath.Join(root, "Daten", "defekt", "datei"), 10_000)
+	writeFile(t, filepath.Join(root, "Filme", "datei"), 20_000_000)
+	disks := []config.Disk{disk(root)}
+	opts := Options{readDir: failingReadDir(root, syscall.EIO, "Daten/defekt")}
+	before := scanAll(t, disks, nil)
+	if err := os.RemoveAll(filepath.Join(root, "Filme")); err != nil {
+		t.Fatal(err)
+	}
+	// Laut System ist der belegte Platz mit gesunken. Vorgegeben, weil das
+	// Dateisystem der Tests auch von anderen benutzt wird.
+	space, err := DiskSpace(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	before.Disks[0].Used = space.Used + 20_000_000
+	got := scanAllWith(t, disks, opts, before)
+	if got.Error != "" || got.ReadErrors != 1 || got.Tree.Size >= before.Disks[0].Tree.Size/2 {
+		t.Errorf("neuer Stand nicht übernommen: Hinweis %q, Größe %d", got.Error, got.Tree.Size)
+	}
+}
+
+// Die neue, leerere Platte darf trotz einzelner Lesefehler übernommen werden,
+// auch wenn ihr belegter Platz nicht niedriger ist als der der alten.
+func TestGetauschtePlatteMitEinzelnemLesefehlerWirdUebernommen(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, filepath.Join(root, "Daten", "defekt", "datei"), 10_000)
+	disks := []config.Disk{disk(root)}
+	space, err := DiskSpace(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	opts := Options{readDir: failingReadDir(root, syscall.EIO, "Daten/defekt")}
+	prev := previousResult("test", root, space.Total/2)
+	prev.Disks[0].Used, prev.Disks[0].Tree.Size = 0, 1_000_000_000_000
+	first := scanAll(t, disks, prev)
+	got := scanAllWith(t, disks, opts, first)
+	if got.Error != "" || got.Total != space.Total {
+		t.Errorf("neue Platte nicht übernommen: Hinweis %q", got.Error)
+	}
+}
+
+func TestGemeinsamerPlatzBleibtBekanntWennDieErsteScheitert(t *testing.T) {
+	base := t.TempDir()
+	one, two := filepath.Join(base, "platte1"), filepath.Join(base, "platte2")
+	writeFile(t, filepath.Join(one, "a"), 10_000)
+	writeFile(t, filepath.Join(two, "b"), 10_000)
+	disks := []config.Disk{{Name: "eins", Label: "Eins", Path: one}, {Name: "zwei", Label: "Zwei", Path: two}}
+	good := scanAll(t, disks, nil)
+	if err := os.Remove(filepath.Join(one, "a")); err != nil {
+		t.Fatal(err)
+	}
+	res := scanAll(t, disks, good)
+	if got := res.Disks[1].SharesSpaceWith; got != "eins" {
+		t.Errorf("SharesSpaceWith %q statt eins: Die Summe zählte doppelt", got)
 	}
 }
