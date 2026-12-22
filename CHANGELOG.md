@@ -8,7 +8,7 @@ Hier steht pro Version, was neu ist, was behoben wurde und was sich geändert ha
 
 - Die Startseite zeigt oben die Summe über alle Festplatten mit einem großen Balken und farbigen Abschnitten je Platte, darunter je Platte eine Karte mit Balken, Zahlen und Füllstand. Ab 90 % ist eine Platte als „fast voll“ gekennzeichnet (orange, ab 95 % rot). Liegen zwei Einträge auf derselben Platte, zählt sie in der Summe nur einmal.
 - Jede Platte hat eine eigene Seite, die sich mit einem Klick auf ihre Karte öffnet.
-- War eine Platte beim letzten Einlesen nicht erreichbar, sagt ihre Karte das deutlich und was zu tun ist.
+- War eine Platte beim letzten Einlesen nicht erreichbar oder hatte sie Lesefehler, sagt ihre Karte das deutlich und was zu tun ist.
 - Die Seite passt sich dem hellen oder dunklen Aussehen des Geräts an und ist auch auf dem Handy gut lesbar.
 - Unter `/api/uebersicht` stehen dieselben Zahlen für andere Programme bereit (JSON).
 - Hat eine Platte eine dauerhaft defekte Stelle und wird viel gelöscht, wird der neue Stand jetzt übernommen.

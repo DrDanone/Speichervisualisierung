@@ -110,14 +110,7 @@ func (r *Runner) run(ctx context.Context, cancel context.CancelFunc, previous *R
 	r.logger.Info("Einlesen beginnt", "platten", len(r.disks))
 	res, err := ScanAll(ctx, r.disks, opts, previous)
 
-	// Ab hier entscheidet sich unter der Sperre, ob das Ergebnis gilt: Ein
-	// angenommener Abbruch verwirft es, ein späterer wird abgelehnt.
-	r.mu.Lock()
-	if err == nil && r.cancelled {
-		err = context.Canceled
-	}
-	r.saving = err == nil
-	r.mu.Unlock()
+	err = r.commit(err)
 
 	var problem string
 	switch {
@@ -160,6 +153,18 @@ func (r *Runner) run(ctx context.Context, cancel context.CancelFunc, previous *R
 	}
 	r.lastErr = problem
 	r.running = false
+}
+
+// commit entscheidet unter der Sperre, ob das Ergebnis gilt: Ein angenommener
+// Abbruch verwirft es, ein späterer wird abgelehnt.
+func (r *Runner) commit(err error) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if err == nil && r.cancelled {
+		err = context.Canceled
+	}
+	r.saving = err == nil
+	return err
 }
 
 // Status liefert den aktuellen Zustand.

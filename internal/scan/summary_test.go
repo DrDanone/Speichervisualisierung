@@ -44,3 +44,15 @@ func TestSummeOhneErstenEintrag(t *testing.T) {
 		t.Errorf("Summe %+v", got)
 	}
 }
+
+// Drei Einträge auf derselben Platte, der erste gescheitert: Der dritte
+// verweist auf den zweiten und gehört trotzdem zum selben Teil.
+func TestSummeFolgtVerweisketten(t *testing.T) {
+	first := readResult("a", 100, 40)
+	second, third := readResult("b", 100, 40), readResult("c", 100, 40)
+	second.SharesSpaceWith, third.SharesSpaceWith = "a", "b"
+	got := Summarize(&Result{Disks: []*DiskResult{first, second, third}})
+	if got.Total != 100 || len(got.Parts) != 1 || !reflect.DeepEqual(got.Parts[0].Names, []string{"a", "b", "c"}) {
+		t.Errorf("Summe %+v", got)
+	}
+}

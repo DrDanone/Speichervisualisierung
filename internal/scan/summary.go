@@ -27,7 +27,7 @@ func Summarize(res *Result) Summary {
 		if !d.HasData() {
 			continue
 		}
-		if d.SharesSpaceWith != "" && res.Disk(d.SharesSpaceWith).HasData() {
+		if firstOnDevice(res, d) != d {
 			shared = append(shared, d)
 			continue
 		}
@@ -38,9 +38,23 @@ func Summarize(res *Result) Summary {
 		sum.Free += d.Free
 	}
 	for _, d := range shared {
-		if i, ok := index[d.SharesSpaceWith]; ok {
+		if i, ok := index[firstOnDevice(res, d).Name]; ok {
 			sum.Parts[i].Names = append(sum.Parts[i].Names, d.Name)
 		}
 	}
 	return sum
+}
+
+// firstOnDevice folgt den Verweisen bis zu dem Eintrag, der für die Platte
+// gezählt wird. Die Zahl der Schritte ist begrenzt, falls Verweise aus
+// verschiedenen Ständen im Kreis zeigen.
+func firstOnDevice(res *Result, d *DiskResult) *DiskResult {
+	for range res.Disks {
+		next := res.Disk(d.SharesSpaceWith)
+		if d.SharesSpaceWith == "" || !next.HasData() {
+			break
+		}
+		d = next
+	}
+	return d
 }

@@ -28,6 +28,7 @@ type indexData struct {
 type diskData struct {
 	Version string
 	Disk    diskCard
+	Missing bool // die Adresse nennt keine bekannte Platte
 }
 
 // totalData ist der Balken über alle Platten.
@@ -157,6 +158,10 @@ func diskCards(res *scan.Result) []diskCard {
 			card.Alert = d.Error
 			if d.HasData() {
 				card.Alert = fmt.Sprintf("Stand vom %s; letztes Einlesen gescheitert: %s", formatTime(d.Finished), d.Error)
+			}
+			// Eine abgezogene Platte kann auch als Lesefehler erscheinen.
+			if d.Error == scan.ErrorReadErrors {
+				card.Notes = append(card.Notes, restartHint)
 			}
 		}
 		cards = append(cards, card)

@@ -106,7 +106,7 @@ func (s *server) handleIndex(w http.ResponseWriter, _ *http.Request) {
 		data.Total = totalView(status.Current)
 		data.Disks = diskCards(status.Current)
 	}
-	s.render(w, "index.html", data)
+	s.render(w, http.StatusOK, "index.html", data)
 }
 
 // handleDisk zeigt die Seite einer einzelnen Platte.
@@ -118,16 +118,16 @@ func (s *server) handleDisk(w http.ResponseWriter, r *http.Request) {
 	for _, card := range cards {
 		if card.Name == r.PathValue("name") {
 			card.Link = "" // die Karte zeigt nicht auf sich selbst
-			s.render(w, "platte.html", diskData{Version: s.opts.Version, Disk: card})
+			s.render(w, http.StatusOK, "platte.html", diskData{Version: s.opts.Version, Disk: card})
 			return
 		}
 	}
-	http.NotFound(w, r)
+	s.render(w, http.StatusNotFound, "platte.html", diskData{Version: s.opts.Version, Missing: true})
 }
 
 // render erzeugt die Seite erst vollständig, damit ein Fehler keine halbe
 // Seite hinterlässt.
-func (s *server) render(w http.ResponseWriter, page string, data any) {
+func (s *server) render(w http.ResponseWriter, code int, page string, data any) {
 	var buf bytes.Buffer
 	if err := s.pages.ExecuteTemplate(&buf, page, data); err != nil {
 		s.opts.Logger.Error("Die Seite lässt sich nicht erzeugen", "seite", page, "fehler", err)
@@ -135,6 +135,7 @@ func (s *server) render(w http.ResponseWriter, page string, data any) {
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.WriteHeader(code)
 	_, _ = w.Write(buf.Bytes())
 }
 
@@ -232,6 +233,10 @@ type overviewDisk struct {
 	Free       int64  `json:"frei"`
 	Unreadable int64  `json:"nichtLesbar"`
 	SameAs     string `json:"gleichWie"`
+	// Ohne die beiden ergäben die Einzelwerte scheinbar mehr als die Summe,
+	// und ein alter Stand sähe aktuell aus.
+	SharesSpaceWith string `json:"teiltPlatzMit"`
+	Unreachable     bool   `json:"nichtErreichbar"`
 }
 
 func (s *server) handleOverview(w http.ResponseWriter, _ *http.Request) {
@@ -244,7 +249,8 @@ func (s *server) handleOverview(w http.ResponseWriter, _ *http.Request) {
 	if res != nil {
 		for _, d := range res.Disks {
 			out.Disks = append(out.Disks, overviewDisk{Name: d.Name, Label: d.Label, Total: d.Total,
-				Used: d.Used, Free: d.Free, Unreadable: d.Unreadable, SameAs: d.SameAs})
+				Used: d.Used, Free: d.Free, Unreadable: d.Unreadable, SameAs: d.SameAs,
+				SharesSpaceWith: d.SharesSpaceWith, Unreachable: d.Unreachable()})
 		}
 	}
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")

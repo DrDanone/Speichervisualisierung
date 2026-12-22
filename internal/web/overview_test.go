@@ -55,19 +55,50 @@ func TestFastVollAbNeunzigProzent(t *testing.T) {
 	}
 }
 
-func TestHinweisNurBeiNichtErreichbarerPlatte(t *testing.T) {
-	for reason, unreachable := range map[string]bool{
-		"": false, scan.ErrorReadErrors: false, scan.ErrorUnreachable: true, scan.ErrorSwapped: true,
+func TestHinweisZumNeustart(t *testing.T) {
+	const alert = "Platte war beim letzten Einlesen nicht erreichbar"
+	// Eine im Betrieb abgezogene Platte kann auch als Lesefehler erscheinen,
+	// solange der Server noch Ordnerlisten im Zwischenspeicher hat.
+	for reason, want := range map[string]struct{ alert, restart bool }{
+		"":                    {false, false},
+		scan.ErrorReadErrors:  {false, true},
+		scan.ErrorUnreachable: {true, true},
+		scan.ErrorSwapped:     {true, true},
 	} {
 		disk := readDisk("a", 1000, 500)
 		disk.Error = reason
 		body := page(t, "/", disk)
-		for _, hint := range []string{"Platte war beim letzten Einlesen nicht erreichbar", restartHint} {
-			if got := strings.Contains(body, hint); got != unreachable {
-				t.Errorf("Fehler %q: Hinweis %q vorhanden = %v", reason, hint, got)
-			}
+		if got := strings.Contains(body, alert); got != want.alert {
+			t.Errorf("Fehler %q: „nicht erreichbar“ vorhanden = %v", reason, got)
+		}
+		if got := strings.Contains(body, restartHint); got != want.restart {
+			t.Errorf("Fehler %q: Hinweis zum Neustart vorhanden = %v", reason, got)
 		}
 	}
+	// Einzelne Lesefehler, deren Stand übernommen wurde: kein Neustart nötig.
+	disk := readDisk("a", 1000, 500)
+	disk.ReadErrors = 1
+	if strings.Contains(page(t, "/", disk), restartHint) {
+		t.Error("Bei übernommenem Stand soll der Hinweis fehlen")
+	}
+}
+
+func TestKartenfarbePasstZumGesamtbalken(t *testing.T) {
+	cards := diskCards(&scan.Result{Disks: []*scan.DiskResult{
+		{Name: "leer", Error: scan.ErrorUnreachable}, readDisk("a", 1000, 500), readDisk("b", 1000, 500),
+	}})
+	if cards[0].Color != "" || cards[1].Color != "farbe0" || cards[2].Color != "farbe1" {
+		t.Errorf("Farben %q, %q, %q", cards[0].Color, cards[1].Color, cards[2].Color)
+	}
+}
+
+func TestUnbekanntePlatteAntwortetDeutsch(t *testing.T) {
+	handler := newTestServer(t, Options{Scanner: &fakeScanner{}})
+	rec := get(t, handler, http.MethodGet, "/platte/alt")
+	if rec.Code != http.StatusNotFound {
+		t.Errorf("Antwort %d statt 404", rec.Code)
+	}
+	contains(t, rec.Body.String(), "Diese Platte gibt es nicht", `href="/"`)
 }
 
 func TestSeiteEinerPlatte(t *testing.T) {
@@ -109,4 +140,13 @@ func TestUebersichtZaehltDoppelteNurEinmal(t *testing.T) {
 		t.Errorf("Antwort %+v", got)
 	}
 	contains(t, body, `"name":"c","label":"C","gesamt":0,"belegt":0,"frei":0,"nichtLesbar":0,"gleichWie":"a"`)
+}
+
+func TestUebersichtNenntGeteiltenPlatzUndNichtErreichbar(t *testing.T) {
+	shared := readDisk("b", 1000, 400)
+	shared.SharesSpaceWith = "a"
+	gone := readDisk("c", 1000, 400)
+	gone.Error = scan.ErrorUnreachable
+	_, body := overview(t, &scan.Result{Disks: []*scan.DiskResult{readDisk("a", 1000, 400), shared, gone}})
+	contains(t, body, `"teiltPlatzMit":"a","nichtErreichbar":false`, `"teiltPlatzMit":"","nichtErreichbar":true`)
 }

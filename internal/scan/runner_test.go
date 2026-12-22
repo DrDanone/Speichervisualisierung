@@ -175,3 +175,14 @@ func TestAbbrechenWaehrendDesSpeichernsWirdAbgelehnt(t *testing.T) {
 		t.Errorf("Ergebnis fehlt: %+v", st)
 	}
 }
+
+// Abbrechen kommt, nachdem das Einlesen fertig ist, aber vor dem Speichern.
+func TestAbbrechenKurzVorDemSpeichernVerwirftDasErgebnis(t *testing.T) {
+	r := &Runner{running: true, cancel: func() {}}
+	if !r.Cancel() {
+		t.Fatal("Abbrechen wurde abgelehnt")
+	}
+	if err := r.commit(nil); !errors.Is(err, context.Canceled) || r.saving {
+		t.Errorf("Ergebnis nicht verworfen: %v", err)
+	}
+}
