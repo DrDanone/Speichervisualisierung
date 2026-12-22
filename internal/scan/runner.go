@@ -83,6 +83,9 @@ func (r *Runner) run(previous *Result) {
 			if len(d.UnreadableSample) > 0 {
 				r.logger.Info("Nicht lesbar (Auswahl)", "name", d.Name, "pfade", d.UnreadableSample)
 			}
+			if len(d.ReadErrorSample) > 0 {
+				r.logger.Warn("Lesefehler der Platte (Auswahl)", "name", d.Name, "anzahl", d.ReadErrors, "pfade", d.ReadErrorSample)
+			}
 			if len(d.Skipped) > 0 {
 				r.logger.Info("Übersprungen, andere Platte oder doppelt eingebunden (Auswahl)", "name", d.Name, "pfade", d.Skipped)
 			}

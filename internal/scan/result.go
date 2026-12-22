@@ -23,10 +23,9 @@ const ErrorUnreachable = "Platte nicht erreichbar"
 // Gesamtgröße hat als beim letzten fertigen Stand.
 const ErrorSwapped = "Platte nicht erreichbar oder getauscht (andere Größe als beim letzten Mal); bleibt die Größe beim nächsten Einlesen gleich, wird sie übernommen"
 
-// ErrorIncomplete steht in DiskResult.Error, wenn auf einmal viel weniger
-// lesbar war als beim letzten Mal, etwa weil die Platte mitten im
-// Einlesen ausgefallen ist.
-const ErrorIncomplete = "Einlesen unvollständig: viele Ordner waren auf einmal nicht lesbar, vielleicht ist die Platte kurz ausgefallen; bleibt es beim nächsten Einlesen so, gilt der neue Stand"
+// ErrorReadErrors steht in DiskResult.Error, wenn die Platte beim Einlesen
+// mit Lesefehlern geantwortet hat (Gerät antwortet nicht, Lesefehler).
+const ErrorReadErrors = "Die Platte hatte beim Einlesen Lesefehler (vielleicht kurz ausgefallen oder defekt); die Platte sollte geprüft werden"
 
 // Node ist ein Ordner oder eine Datei im Ordnerbaum. Die kurzen JSON-Namen
 // halten die gespeicherte Datei bei Millionen Einträgen klein.
@@ -68,6 +67,8 @@ type DiskResult struct {
 
 	Unreadable       int64    `json:"unreadable"`
 	UnreadableSample []string `json:"unreadableSample,omitempty"`
+	ReadErrors       int64    `json:"readErrors"`
+	ReadErrorSample  []string `json:"readErrorSample,omitempty"`
 	Skipped          []string `json:"skipped,omitempty"` // die ersten übersprungenen Ordner
 	SkippedCount     int64    `json:"skippedCount"`      // Ordner auf einer anderen Platte oder doppelt eingebunden
 
@@ -75,11 +76,9 @@ type DiskResult struct {
 	SharesSpaceWith string `json:"sharesSpaceWith,omitempty"` // gleiches Dateisystem, anderer Ordner
 	Error           string `json:"error,omitempty"`           // zum Beispiel ErrorUnreachable
 
-	// Größen, die beim letzten Einlesen gesehen, aber nicht übernommen
-	// wurden (ErrorSwapped bzw. ErrorIncomplete). Sieht das nächste
-	// Einlesen dieselbe Größe, gilt sie.
+	// Gesamtgröße, die beim letzten Einlesen gesehen, aber nicht übernommen
+	// wurde (ErrorSwapped). Sieht das nächste Einlesen dieselbe Größe, gilt sie.
 	SeenTotal int64 `json:"seenTotal,omitempty"`
-	SeenSize  int64 `json:"seenSize,omitempty"`
 
 	Started  time.Time `json:"started"`
 	Finished time.Time `json:"finished"`

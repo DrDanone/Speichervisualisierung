@@ -81,7 +81,7 @@ func sampleResult() *scan.Result {
 	when := time.Date(2026, 12, 21, 2, 12, 0, 0, time.UTC)
 	return &scan.Result{Format: scan.FormatVersion, Disks: []*scan.DiskResult{
 		{Name: "hdd1", Label: "HDD 1", Total: 4_000_786_976_768, Used: 1_182_763_479_040, Free: 2_815_456_514_048,
-			Tree: &scan.Node{Name: "HDD 1"}, Unreadable: 3, SkippedCount: 120, Skipped: make([]string, 100), Finished: when},
+			Tree: &scan.Node{Name: "HDD 1"}, Unreadable: 3, ReadErrors: 2, SkippedCount: 120, Skipped: make([]string, 100), Finished: when},
 		{Name: "hdd2", Label: "HDD <2>", SameAs: "hdd1", Finished: when},
 		{Name: "hdd3", Label: "HDD 3", Error: scan.ErrorUnreachable, Finished: when},
 		{Name: "hdd4", Label: "HDD 4", Total: 2_000_000_000, Used: 1_000_000_000, Free: 1_000_000_000,
@@ -104,6 +104,7 @@ func TestStartseiteZeigtPlatten(t *testing.T) {
 		"HDD 1", "1,2 TB", "2,8 TB", "4,0 TB", "21.12.2026, 03:12 Uhr",
 		"3 Ordner oder Dateien nicht lesbar",
 		"120 Ordner übersprungen",
+		"2 Lesefehler beim Einlesen",
 		"HDD &lt;2&gt;", "liegt auf derselben Platte wie HDD 1",
 		"HDD 3", "Platte nicht erreichbar",
 		"teilt sich den Platz mit HDD 1",

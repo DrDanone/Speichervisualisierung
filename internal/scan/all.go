@@ -16,11 +16,6 @@ import (
 // (oder gar keine) eingehängt.
 const maxTotalDeviation = 0.01
 
-// maxIncompleteShare: Findet ein Einlesen weniger als diesen Anteil des
-// letzten Stands und waren dabei mehr Einträge nicht lesbar, gilt es als
-// unvollständig.
-const maxIncompleteShare = 0.5
-
 // ScanAll liest alle Platten nacheinander (das schont die Festplatten).
 // previous ist der letzte fertige Stand oder nil. Ist eine Platte nicht
 // erreichbar, bleibt ihr letzter fertiger Stand mit einem Hinweis stehen.
@@ -79,16 +74,8 @@ func ScanAll(ctx context.Context, disks []config.Disk, opts Options, previous *R
 			return nil, err
 		}
 		if dr.Error != "" {
-			res.Disks = append(res.Disks, unreachable(disk, prev, dr.Error))
-			continue
-		}
-		// Auf einmal viel weniger lesbar als beim letzten Mal: Vermutlich
-		// ist die Platte mitten im Einlesen ausgefallen. Der alte Stand
-		// bleibt, bis ein zweites Einlesen dasselbe ergibt.
-		if prev != nil && incomplete(dr, prev) &&
-			(prev.SeenSize == 0 || deviates(dr.Tree.Size, prev.SeenSize)) {
-			kept := unreachable(disk, prev, ErrorIncomplete)
-			kept.SeenSize = dr.Tree.Size
+			kept := unreachable(disk, prev, dr.Error)
+			kept.ReadErrors, kept.ReadErrorSample = dr.ReadErrors, dr.ReadErrorSample
 			res.Disks = append(res.Disks, kept)
 			continue
 		}
@@ -106,13 +93,6 @@ func ScanAll(ctx context.Context, disks []config.Disk, opts Options, previous *R
 	}
 	res.Finished = time.Now()
 	return res, nil
-}
-
-// incomplete sagt, ob ein Einlesen deutlich weniger gefunden hat als das
-// letzte und dabei mehr nicht lesbare Einträge hatte. Gelöschte Daten
-// allein lösen das nicht aus.
-func incomplete(dr, prev *DiskResult) bool {
-	return dr.Unreadable > prev.Unreadable && float64(dr.Tree.Size) < maxIncompleteShare*float64(prev.Tree.Size)
 }
 
 // emptyDir sagt, ob ein Ordner lesbar und leer ist.
@@ -133,7 +113,8 @@ func unreachable(disk config.Disk, prev *DiskResult, reason string) *DiskResult 
 		kept := *prev
 		kept.Name, kept.Label, kept.Path = disk.Name, disk.Label, disk.Path
 		kept.Error = reason
-		kept.SeenTotal, kept.SeenSize = 0, 0
+		kept.SeenTotal = 0
+		kept.ReadErrors, kept.ReadErrorSample = 0, nil
 		return &kept
 	}
 	now := time.Now()

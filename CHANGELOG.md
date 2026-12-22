@@ -12,7 +12,7 @@ Hier steht pro Version, was neu ist, was behoben wurde und was sich geändert ha
 - Das Ergebnis wird im Datenordner als `aktuell.json.gz` gespeichert und ist nach einem Neustart sofort wieder da.
 - Eine Platte, die nicht eingehängt ist (leerer Ordner oder andere Größe als beim letzten Mal), erscheint als „Platte nicht erreichbar“ statt mit 0 Byte; ihr letzter fertiger Stand bleibt stehen.
 - Eine getauschte Platte mit anderer Größe wird übernommen, sobald zwei Einlesen hintereinander dieselbe neue Größe sehen.
-- Fällt eine Platte mitten im Einlesen aus, ersetzt das halbe Ergebnis nicht den letzten guten Stand; die Seite sagt „Einlesen unvollständig“.
+- Fällt eine Platte mitten im Einlesen aus oder meldet sie Lesefehler, ersetzt das halbe Ergebnis nicht den letzten guten Stand; die Seite sagt „Lesefehler, die Platte sollte geprüft werden“. Ordner ohne Leserecht gelten dagegen nicht als Ausfall.
 
 - Grundgerüst des Programms in Go: Startseite „Speicher“ mit Logo, Hinweis „Noch keine Daten eingelesen.“ und der laufenden Fassung unten, dazu `/healthz` für die Selbstprüfung. Fehlerhafte Einstellungen führen nicht zum Absturz, sondern stehen auf der Startseite und im Protokoll.
 - Einstellungen über Umgebungsvariablen (`PLATTEN`, `FREIGABEN`, `EINLESEN_UM`, `TZ`, …), erklärt in `.env.example`.

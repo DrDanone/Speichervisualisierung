@@ -30,6 +30,7 @@ const (
 
 	topFilesCount  = 100
 	maxSample      = 100
+	maxReadErrors  = 3    // so viele Lesefehler tief unten gelten noch als einzelner defekter Bereich
 	checkEvery     = 1000 // so viele Einträge zwischen zwei Blicken auf ctx
 	statBlockBytes = 512  // stat zählt belegte Blöcke immer in 512 Bytes
 )
@@ -39,6 +40,9 @@ type Options struct {
 	MinFileSize      int64                    // Standard: DefaultMinFileSize
 	Progress         func(files, bytes int64) // freiwillig
 	ProgressInterval time.Duration            // Standard: DefaultProgressInterval
+
+	// readDir ersetzt in Tests os.ReadDir, um Lesefehler der Platte nachzustellen.
+	readDir func(string) ([]os.DirEntry, error)
 }
 
 func (o Options) withDefaults() Options {
@@ -47,6 +51,9 @@ func (o Options) withDefaults() Options {
 	}
 	if o.ProgressInterval <= 0 {
 		o.ProgressInterval = DefaultProgressInterval
+	}
+	if o.readDir == nil {
+		o.readDir = os.ReadDir
 	}
 	return o
 }
@@ -98,7 +105,7 @@ func Scan(ctx context.Context, disk config.Disk, opts Options) (*DiskResult, err
 		res.Error = errorNotReadable
 		return finish()
 	}
-	entries, err := os.ReadDir(disk.Path)
+	entries, err := opts.readDir(disk.Path)
 	if err != nil {
 		res.Error = rootError(err)
 		return finish()
@@ -127,6 +134,16 @@ func Scan(ctx context.Context, disk config.Disk, opts Options) (*DiskResult, err
 	root, err := w.walkEntries(disk.Path, "", entries, rootStat, 0)
 	if err != nil {
 		return nil, err
+	}
+	// Hat die Platte mit Lesefehlern geantwortet, ist der Baum nicht
+	// verlässlich: in einem Hauptordner (dann fehlt womöglich fast alles)
+	// oder mehr als ein paar Mal. Ein einzelner defekter Bereich tief unten
+	// sperrt eine sonst gesunde Platte dagegen nicht dauerhaft.
+	if w.topLevelReadError || res.ReadErrors > maxReadErrors {
+		sample := res.ReadErrorSample
+		*res = DiskResult{Name: disk.Name, Label: disk.Label, Path: disk.Path, Started: res.Started,
+			Error: ErrorReadErrors, ReadErrors: res.ReadErrors, ReadErrorSample: sample}
+		return finish()
 	}
 	// Ist die Platte während des Einlesens verschwunden (ausgehängt,
 	// ausgefallen, getauscht), ist der Baum nur ein halbes Ergebnis.
@@ -181,7 +198,9 @@ type walker struct {
 	top          topFiles
 	files, bytes int64
 	counter      int
-	lastProgress time.Time
+	// Lesefehler in der Wurzel oder einem Hauptordner (Tiefe 1).
+	topLevelReadError bool
+	lastProgress      time.Time
 }
 
 // walkDir liest einen Ordner. ok ist false, wenn er nicht lesbar war.
@@ -189,9 +208,9 @@ func (w *walker) walkDir(abs, rel string, st *syscall.Stat_t, depth int) (node *
 	if err := w.ctx.Err(); err != nil {
 		return nil, false, err
 	}
-	entries, readErr := os.ReadDir(abs)
+	entries, readErr := w.opts.readDir(abs)
 	if readErr != nil {
-		w.unreadable(rel)
+		w.readFailed(rel, depth, readErr)
 		if len(entries) == 0 {
 			return nil, false, nil
 		}
@@ -225,9 +244,7 @@ func (w *walker) walkEntries(abs, rel string, entries []os.DirEntry, st *syscall
 		// Info liest die Angaben der Verknüpfung selbst, nicht ihres Ziels.
 		info, err := entry.Info()
 		if err != nil {
-			if !errors.Is(err, fs.ErrNotExist) { // inzwischen gelöscht: kein Problem
-				w.unreadable(childRel)
-			}
+			w.readFailed(childRel, depth+1, err)
 			continue
 		}
 		cst, ok := info.Sys().(*syscall.Stat_t)
@@ -307,6 +324,28 @@ func (w *walker) isAncestor(id fileID) bool {
 		}
 	}
 	return false
+}
+
+// readFailed ordnet einen Fehler beim Lesen ein. Die Fehlerart entscheidet,
+// nicht die Menge: Ein fehlendes Leserecht ist normal (zum Beispiel Ordner
+// des Administrators auf der Systemplatte), ein Lesefehler der Platte nicht.
+func (w *walker) readFailed(rel string, depth int, err error) {
+	switch {
+	case errors.Is(err, fs.ErrNotExist) || errors.Is(err, syscall.ENOTDIR):
+		// Inzwischen gelöscht oder ersetzt: kein Problem.
+	case errors.Is(err, fs.ErrPermission):
+		w.unreadable(rel)
+	default:
+		// EIO, ENODEV, ENXIO, ESTALE und alles Unerwartete: Die Platte
+		// antwortet nicht richtig.
+		w.res.ReadErrors++
+		if len(w.res.ReadErrorSample) < maxSample {
+			w.res.ReadErrorSample = append(w.res.ReadErrorSample, rel)
+		}
+		if depth <= 1 {
+			w.topLevelReadError = true
+		}
+	}
 }
 
 func (w *walker) unreadable(rel string) {

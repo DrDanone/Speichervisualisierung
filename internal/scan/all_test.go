@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"syscall"
 	"testing"
 	"time"
 
@@ -175,40 +176,134 @@ func TestGetauschtePlatteWirdBeimZweitenMalUebernommen(t *testing.T) {
 	}
 }
 
-func TestPlattenausfallMittenImEinlesenBehaeltAltenStand(t *testing.T) {
-	if os.Geteuid() == 0 {
-		t.Skip("Als Administrator ist jeder Ordner lesbar")
-	}
+func TestGetauschteKleinerePlatteMitGesperrtemOrdnerWirdUebernommen(t *testing.T) {
 	root := t.TempDir()
-	writeFile(t, filepath.Join(root, "klein", "datei"), 10_000)
-	writeFile(t, filepath.Join(root, "gross", "datei"), 3_000_000)
-	disks := []config.Disk{disk(root)}
-	good := scanAll(t, disks, nil)
-	if good.Disks[0].Error != "" {
-		t.Fatalf("gutes Einlesen: %q", good.Disks[0].Error)
-	}
-
-	// Der große Ordner ist plötzlich nicht mehr lesbar, wie bei einer
-	// Platte, die mitten im Einlesen ausfällt.
-	locked := filepath.Join(root, "gross")
-	if err := os.Chmod(locked, 0); err != nil {
+	writeFile(t, filepath.Join(root, "datei"), 10_000)
+	locked := filepath.Join(root, "lost+found")
+	if err := os.Mkdir(locked, 0); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = os.Chmod(locked, 0o755) })
-
-	broken := scanAll(t, disks, good)
-	got := broken.Disks[0]
-	if got.Error != ErrorIncomplete {
-		t.Errorf("Hinweis %q statt %q", got.Error, ErrorIncomplete)
+	disks := []config.Disk{disk(root)}
+	space, err := DiskSpace(root)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if !got.HasData() || got.Tree.Size != good.Disks[0].Tree.Size {
-		t.Error("Der letzte gute Stand wurde ersetzt")
-	}
+	// Die alte Platte war halb so groß, aber viel voller, ohne gesperrte Ordner.
+	prev := previousResult("test", root, space.Total/2)
+	prev.Disks[0].Tree.Size = 1_000_000_000_000
 
-	// Bleibt es beim nächsten Mal so, gilt der neue Stand.
-	accepted := scanAll(t, disks, broken)
-	if got := accepted.Disks[0]; got.Error != "" || got.Tree.Size >= good.Disks[0].Tree.Size || got.Unreadable != 1 {
-		t.Errorf("zweites Einlesen nicht übernommen: Hinweis %q, nicht lesbar %d", got.Error, got.Unreadable)
+	res := prev
+	for run := 1; run <= 4; run++ {
+		res = scanAll(t, disks, res)
+		got := res.Disks[0]
+		switch {
+		case run == 1 && got.Error != ErrorSwapped:
+			t.Fatalf("Einlesen 1: Hinweis %q statt „getauscht“", got.Error)
+		case run > 1 && (got.Error != "" || got.Total != space.Total):
+			t.Fatalf("Einlesen %d: Hinweis %q, gesamt %d: neue Platte nicht übernommen", run, got.Error, got.Total)
+		}
+	}
+}
+
+// failingReadDir lässt das Lesen der genannten Ordner (relativ zu root) mit
+// err scheitern, wie bei einer Platte, die nicht mehr antwortet.
+func failingReadDir(root string, err error, rels ...string) func(string) ([]os.DirEntry, error) {
+	fail := map[string]bool{}
+	for _, rel := range rels {
+		fail[filepath.Join(root, rel)] = true
+	}
+	return func(dir string) ([]os.DirEntry, error) {
+		if fail[dir] {
+			return nil, &os.PathError{Op: "open", Path: dir, Err: err}
+		}
+		return os.ReadDir(dir)
+	}
+}
+
+func scanAllWith(t *testing.T, disks []config.Disk, opts Options, previous *Result) *DiskResult {
+	t.Helper()
+	res, err := ScanAll(context.Background(), disks, opts, previous)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return res.Disks[0]
+}
+
+// diskWithReadErrorHistory legt eine Platte mit zwei Hauptordnern an und
+// liest sie einmal fehlerfrei; vorher waren schon drei Ordner gesperrt.
+func diskWithGoodScan(t *testing.T) (string, []config.Disk, *Result) {
+	t.Helper()
+	root := t.TempDir()
+	writeFile(t, filepath.Join(root, "Filme", "a", "datei"), 3_000_000)
+	writeFile(t, filepath.Join(root, "Fotos", "b", "c", "datei"), 2_000_000)
+	writeFile(t, filepath.Join(root, "klein"), 1_000)
+	disks := []config.Disk{disk(root)}
+	good := scanAll(t, disks, nil)
+	good.Disks[0].Unreadable = 3 // gesperrte Ordner sind auf der Systemplatte normal
+	return root, disks, good
+}
+
+func TestLesefehlerInHauptordnernBehaltenAltenStand(t *testing.T) {
+	root, disks, good := diskWithGoodScan(t)
+	opts := Options{readDir: failingReadDir(root, syscall.EIO, "Filme", "Fotos")}
+
+	first := scanAllWith(t, disks, opts, good)
+	if first.Error != ErrorReadErrors {
+		t.Fatalf("Hinweis %q statt %q", first.Error, ErrorReadErrors)
+	}
+	if first.Tree.Size != good.Disks[0].Tree.Size {
+		t.Error("Der gute Stand wurde ersetzt")
+	}
+	if len(first.ReadErrorSample) != 2 {
+		t.Errorf("Pfade mit Lesefehlern %v", first.ReadErrorSample)
+	}
+	// Dauert der Ausfall an, bleibt der gute Stand auch beim zweiten Mal.
+	second := scanAllWith(t, disks, opts, &Result{Format: FormatVersion, Disks: []*DiskResult{first}})
+	if second.Error != ErrorReadErrors || second.Tree.Size != good.Disks[0].Tree.Size {
+		t.Errorf("zweites Einlesen: Hinweis %q, Größe %d", second.Error, second.Tree.Size)
+	}
+}
+
+func TestLesefehlerNachDemGroesstenTeilBehaltenAltenStand(t *testing.T) {
+	root, disks, good := diskWithGoodScan(t)
+	// Tief unten, aber mehr als die kleine feste Grenze.
+	writeFile(t, filepath.Join(root, "Fotos", "b", "d1", "x"), 10)
+	writeFile(t, filepath.Join(root, "Fotos", "b", "d2", "x"), 10)
+	writeFile(t, filepath.Join(root, "Fotos", "b", "d3", "x"), 10)
+	opts := Options{readDir: failingReadDir(root, syscall.EIO, "Fotos/b/c", "Fotos/b/d1", "Fotos/b/d2", "Fotos/b/d3")}
+	if got := scanAllWith(t, disks, opts, good); got.Error != ErrorReadErrors {
+		t.Errorf("Hinweis %q statt %q", got.Error, ErrorReadErrors)
+	}
+}
+
+func TestEinzelnerLesefehlerTiefUntenWirdGemeldetAberUebernommen(t *testing.T) {
+	root, disks, good := diskWithGoodScan(t)
+	opts := Options{readDir: failingReadDir(root, syscall.EIO, "Fotos/b/c")}
+	got := scanAllWith(t, disks, opts, good)
+	if got.Error != "" {
+		t.Fatalf("Hinweis %q: Ein einzelner defekter Bereich darf die Platte nicht dauerhaft sperren", got.Error)
+	}
+	if got.ReadErrors != 1 || got.Unreadable != 0 {
+		t.Errorf("Lesefehler %d, nicht lesbar %d statt 1 und 0", got.ReadErrors, got.Unreadable)
+	}
+}
+
+func TestGesperrteOrdnerSindKeinAusfall(t *testing.T) {
+	root, disks, good := diskWithGoodScan(t)
+	opts := Options{readDir: failingReadDir(root, syscall.EACCES, "Filme", "Fotos")}
+	got := scanAllWith(t, disks, opts, good)
+	if got.Error != "" || got.Unreadable != 2 || got.ReadErrors != 0 {
+		t.Errorf("Hinweis %q, nicht lesbar %d, Lesefehler %d", got.Error, got.Unreadable, got.ReadErrors)
+	}
+}
+
+func TestGeradeGeloeschterOrdnerZaehltNichtAlsNichtLesbar(t *testing.T) {
+	root, disks, _ := diskWithGoodScan(t)
+	opts := Options{readDir: failingReadDir(root, syscall.ENOENT, "Fotos")}
+	got := scanAllWith(t, disks, opts, nil)
+	if got.Error != "" || got.Unreadable != 0 || got.ReadErrors != 0 {
+		t.Errorf("Hinweis %q, nicht lesbar %d, Lesefehler %d", got.Error, got.Unreadable, got.ReadErrors)
 	}
 }
 
