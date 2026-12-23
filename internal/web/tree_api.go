@@ -3,10 +3,12 @@ package web
 import (
 	"encoding/json"
 	"net/http"
+	"path"
 	"slices"
 	"strconv"
 	"strings"
 
+	"github.com/drdanone/speichervisualisierung/internal/finder"
 	"github.com/drdanone/speichervisualisierung/internal/scan"
 )
 
@@ -42,7 +44,7 @@ type treeError struct {
 
 func (s *server) handleTree(w http.ResponseWriter, r *http.Request) {
 	query := r.URL.Query()
-	disk, path := query.Get("platte"), query.Get("pfad")
+	disk, folderPath := query.Get("platte"), query.Get("pfad")
 
 	depth := maxDepth
 	if v := query.Get("tiefe"); v != "" {
@@ -53,7 +55,7 @@ func (s *server) handleTree(w http.ResponseWriter, r *http.Request) {
 		}
 		depth = n
 	}
-	if len(path) > maxPathLength {
+	if len(folderPath) > maxPathLength {
 		s.writeJSON(w, http.StatusBadRequest, treeError{Message: "Der Pfad ist zu lang."})
 		return
 	}
@@ -80,8 +82,8 @@ func (s *server) handleTree(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var parts []string
-	if path != "" {
-		parts = strings.Split(path, "/")
+	if folderPath != "" {
+		parts = strings.Split(folderPath, "/")
 	}
 	current, names, found := lookup(root, parts)
 	if found < len(parts) {
@@ -90,7 +92,7 @@ func (s *server) handleTree(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out := treeJSON{
-		Disk: disk, Path: path, Names: names, Notes: notes,
+		Disk: disk, Path: folderPath, Names: names, Notes: notes,
 		Tree: buildTree(current, depth, maxEntries),
 	}
 	// Bei „Alle Platten“ ist der erste Pfadteil die Platte.
@@ -101,6 +103,7 @@ func (s *server) handleTree(w http.ResponseWriter, r *http.Request) {
 			name, inDisk = parts[0], parts[1:]
 		}
 	}
+	s.addFolderLinks(out.Tree, name, names[len(names)-len(inDisk):])
 	switch d := res.Disk(name); {
 	case d == nil:
 		sum := scan.Summarize(res)
@@ -118,6 +121,44 @@ func (s *server) handleTree(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	s.writeJSON(w, http.StatusOK, out)
+}
+
+// addFolderLinks trägt an jedem Ordner der Antwort die Adresse für den Finder
+// und den Pfad auf dem Server ein. below sind die Namen unter der Plattenwurzel,
+// so wie sie auf der Platte heißen (nicht die aus der Anfrage). disk ist leer,
+// wenn „Alle Platten“ selbst gezeigt wird; das ist kein Ordner.
+func (s *server) addFolderLinks(tree *treeNode, disk string, below []string) {
+	if disk != "" {
+		if dir := s.diskPath(disk); dir != "" {
+			s.linkFolder(tree, path.Join(append([]string{dir}, below...)...))
+		}
+		return
+	}
+	for _, child := range tree.Children {
+		if dir := s.diskPath(child.Key); dir != "" {
+			s.linkFolder(child, dir)
+		}
+	}
+}
+
+// diskPath ist der Pfad der Platte im Container, leer wenn unbekannt.
+func (s *server) diskPath(name string) string {
+	for _, d := range s.opts.Disks {
+		if d.Name == name {
+			return d.Path
+		}
+	}
+	return ""
+}
+
+func (s *server) linkFolder(node *treeNode, dir string) {
+	node.Finder, _ = finder.URL(dir, s.opts.Shares)
+	node.ServerPath, _ = finder.ServerPath(dir, s.opts.ServerPaths)
+	for _, child := range node.Children {
+		if !child.IsFile && !child.Agg {
+			s.linkFolder(child, dir+"/"+child.Name)
+		}
+	}
 }
 
 // staleNotes nennt bei „Alle Platten“ die Platten, deren Zahlen alt sind.

@@ -28,15 +28,18 @@ const (
 // treeNode ist ein Eintrag der Antwort von GET /api/baum. Die kurzen Namen
 // entsprechen dem gespeicherten Format (scan.Node).
 type treeNode struct {
-	Name     string      `json:"n"`
-	Size     int64       `json:"s"`
-	Files    int64       `json:"f"`
-	IsFile   bool        `json:"file,omitempty"`
-	Agg      bool        `json:"agg,omitempty"`
-	Key      string      `json:"k,omitempty"`     // Teil des Pfads, falls er nicht der Name ist
-	Color    string      `json:"farbe,omitempty"` // wie auf der Startseite, nur bei Platten
-	Info     string      `json:"info,omitempty"`  // Erklärung beim Zeigen
-	Children []*treeNode `json:"c,omitempty"`
+	Name   string `json:"n"`
+	Size   int64  `json:"s"`
+	Files  int64  `json:"f"`
+	IsFile bool   `json:"file,omitempty"`
+	Agg    bool   `json:"agg,omitempty"`
+	Key    string `json:"k,omitempty"`     // Teil des Pfads, falls er nicht der Name ist
+	Color  string `json:"farbe,omitempty"` // wie auf der Startseite, nur bei Platten
+	Info   string `json:"info,omitempty"`  // Erklärung beim Zeigen
+	// Nur an Ordnern, und nur wenn die Einstellungen etwas Passendes nennen.
+	Finder     string      `json:"finder,omitempty"`     // smb://-Adresse
+	ServerPath string      `json:"serverpfad,omitempty"` // Pfad auf dem Server
+	Children   []*treeNode `json:"c,omitempty"`
 }
 
 // source ist ein Eintrag, aus dem ein treeNode entsteht: entweder ein Knoten

@@ -34,6 +34,8 @@ services:
       # sofort fertig wäre. Die Pause je Ordner (Millisekunden) macht es etwa
       # 15 Sekunden lang, damit man Fortschritt und Abbrechen ausprobieren kann.
       EINLESEN_PAUSE_MS: "50"
+      # Wo die Testplatten auf dem Server liegen, für „Pfad kopieren“.
+      SERVERPFADE: "/platten/test1=/DATA/AppData/speichervisualisierung-test/testplatten/platte1;/platten/test2=/DATA/AppData/speichervisualisierung-test/testplatten/platte2"
     volumes:
       - type: bind
         source: /DATA/AppData/speichervisualisierung-test/daten
