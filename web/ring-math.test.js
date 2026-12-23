@@ -106,7 +106,7 @@ test('Ist fast alles frei, wird der freie Platz zunächst ausgeblendet', () => {
   assert.equal(freeShownByDefault(50, 950), true);
   assert.equal(freeShownByDefault(600, 400), true);
   assert.equal(freeShownByDefault(0, 0), true);
-  assert.match(explanation(dir('A', 1, []), true, false, true), /Fast alles ist frei; der freie Platz ist deshalb ausgeblendet/);
+  assert.match(explanation(dir('A', 1, []), true, false, true), /Der freie Platz ist viel größer als die gezeigten Ordner und deshalb ausgeblendet/);
 });
 
 test('Ordner bekommen nie die Farbe der Dateien direkt daneben', () => {

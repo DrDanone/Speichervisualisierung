@@ -109,7 +109,7 @@ export function explanation(tree, allDisks, showsFree, autoHidden = false) {
     sentences.push('Grau: belegt, aber nicht zuzuordnen.');
   }
   if (showsFree) sentences.push('Gestrichelt: freier Platz.');
-  if (autoHidden) sentences.push('Fast alles ist frei; der freie Platz ist deshalb ausgeblendet.');
+  if (autoHidden) sentences.push('Der freie Platz ist viel größer als die gezeigten Ordner und deshalb ausgeblendet.');
   return sentences.join(' ');
 }
 
