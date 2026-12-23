@@ -76,6 +76,7 @@ pruefe "Dollarzeichen im Namen" bricht_ab '/media/a$b'
 pruefe "Semikolon im Namen" bricht_ab '/media/a;b'
 
 printf 'services: {}\n' >"$tmp/ohne-marken.yml"
+# shellcheck disable=SC2016 # $1 bis $3 setzt erst die innere Shell ein.
 pruefe "Vorlage ohne Marken" sh -c '! sh "$1" "$2" <"$3" >/dev/null 2>&1' sh \
     "$skript" "$tmp/ohne-marken.yml" "$tmp/mountinfo"
 
