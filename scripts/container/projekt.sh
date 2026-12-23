@@ -14,6 +14,8 @@ PFADE="/ /alle /groesste /healthz /api/status /api/uebersicht"
 # Eigene Prüfungen: pruefen.sh ruft zusatz_pruefen nach den allgemeinen
 # Prüfungen auf, solange der Container noch läuft (docs/Container.md,
 # Abschnitt 6).
+# container und bild kommen aus pruefen.sh.
+# shellcheck disable=SC2154
 zusatz_pruefen() {
   # Die Platte aus docker-compose.test.yml ist nur lesend eingebunden. Die
   # Schreibprobe gelingt nur, wenn das Anlegen einer Datei ausdrücklich an
@@ -21,8 +23,6 @@ zusatz_pruefen() {
   # anderen Grund (zum Beispiel fehlendes Recht) oder gelingt es, endet sie
   # mit Fehler. Nur read_only schützt die Dateien auf dem Server, auf denen
   # der Container als derselbe Benutzer wie deren Besitzer läuft.
-  # container kommt aus pruefen.sh.
-  # shellcheck disable=SC2154
   if ! docker exec "$container" /speicher schreibprobe /platten/test; then
     fehlschlag "Der Container kann auf die eingebundene Platte /platten/test schreiben oder das Schreiben scheitert aus einem anderen Grund als „schreibgeschützt“."
   fi
