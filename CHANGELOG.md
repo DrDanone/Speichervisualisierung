@@ -6,6 +6,7 @@ Hier steht pro Version, was neu ist, was behoben wurde und was sich geändert ha
 
 ### Neu
 
+- Verlauf auf der Startseite unter „Gesamt“: die Grafik „Belegt über die Zeit“ (30 Tage, 90 Tage oder 1 Jahr, eine Linie je Platte und eine für alle zusammen; Zeigen oder Tippen nennt Datum und Wert), die Tabelle „Am stärksten gewachsen“ mit den 10 Ordnern mit dem größten Zuwachs und den am stärksten geschrumpften (Änderungen unter 1 MB bleiben weg), dazu ein Satz, wie viel seit Beginn des Zeitraums dazugekommen ist, und eine Schätzung, wann der Server voll ist (erst ab 14 Tagen Daten).
 - Neue Seite „Größte Dateien und Ordner“ (Verweis auf der Startseite): die 100 größten Dateien und Ordner aller Platten oder einer Platte, sortierbar und nach dem Namen durchsuchbar, mit „Im Finder öffnen“ und „In der Grafik zeigen“.
 - „Im Finder öffnen“: Jeder Ordner lässt sich aus der Liste oder über die Ringgrafik direkt im Finder auf dem Mac öffnen (bei Dateien der Ordner, in dem sie liegen). „Pfad kopieren“ legt als Ausweg den Pfad auf dem Server in die Zwischenablage. Voraussetzung sind die Einstellungen `FREIGABEN` und `SERVERPFADE`.
 
