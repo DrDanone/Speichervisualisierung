@@ -8,6 +8,7 @@
     <link rel="icon" href="/logo.svg" type="image/svg+xml">
     <link rel="stylesheet" href="/style.css">
     <script src="/app.js" defer></script>
+    {{if .Total}}<script type="module" src="/history.js"></script>{{end}}
   </head>
   <body>
     <main>
@@ -35,6 +36,7 @@
           {{end}}
         </ul>
       </section>
+      {{template "trend"}}
       {{end}}
       {{if .Total}}<p><a href="/alle">Alle Platten als Ring ansehen</a></p>
       <p><a href="/groesste">Größte Dateien und Ordner</a></p>{{end}}

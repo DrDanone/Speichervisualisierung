@@ -37,3 +37,30 @@
     </div>
   </div>
 </section>{{end}}
+
+{{define "trend"}}<noscript><p class="hint">Die Verlaufsgrafik braucht JavaScript.</p></noscript>
+<section class="total trend" id="trend" aria-labelledby="trend-title" hidden>
+  <h2 id="trend-title">Belegt über die Zeit</h2>
+  <div class="ranges" role="group" aria-label="Zeitraum">
+    <button type="button" class="small" data-days="30" aria-pressed="false">30 Tage</button>
+    <button type="button" class="small" data-days="90" aria-pressed="true">90 Tage</button>
+    <button type="button" class="small" data-days="365" aria-pressed="false">1 Jahr</button>
+  </div>
+  <p class="notice" id="trend-notice" role="status"></p>
+  <div id="trend-chart" hidden>
+    <p class="numbers" id="trend-since"></p>
+    <p class="note">Zeige oder tippe auf die Grafik, um Datum und Werte zu sehen. Gestrichelt: alle Platten zusammen.</p>
+    <svg class="chart" id="chart" tabindex="0" role="group" aria-label="Verlaufsgrafik; mit den Pfeiltasten von Punkt zu Punkt"></svg>
+    <p class="detail" id="trend-detail" aria-live="polite"></p>
+    <ul class="legend" id="trend-legend"></ul>
+  </div>
+  <p class="note" id="trend-forecast"></p>
+  <div id="growth" hidden>
+    <h3>Am stärksten gewachsen</h3>
+    <p class="note" id="growth-period"></p>
+    <table class="growth">
+      <thead><tr><th scope="col">Ordner</th><th scope="col">Veränderung</th></tr></thead>
+      <tbody id="growth-rows"></tbody>
+    </table>
+  </div>
+</section>{{end}}
