@@ -4,13 +4,16 @@ Hier steht pro Version, was neu ist, was behoben wurde und was sich geändert ha
 
 ## Noch nicht freigegeben
 
+### Neu
+
+- „Im Finder öffnen“: Jeder Ordner lässt sich aus der Liste oder über die Ringgrafik direkt im Finder auf dem Mac öffnen (bei Dateien der Ordner, in dem sie liegen). „Pfad kopieren“ legt als Ausweg den Pfad auf dem Server in die Zwischenablage. Voraussetzung sind die Einstellungen `FREIGABEN` und `SERVERPFADE`.
+
 ## v0.1.0 – 23.12.2026
 
 Erste freigegebene Version dieses Projekts, für den echten Betrieb.
 
 ### Neu
 
-- „Im Finder öffnen“: Jeder Ordner lässt sich aus der Liste oder über die Ringgrafik direkt im Finder auf dem Mac öffnen (bei Dateien der Ordner, in dem sie liegen). „Pfad kopieren“ legt als Ausweg den Pfad auf dem Server in die Zwischenablage. Voraussetzung sind die Einstellungen `FREIGABEN` und `SERVERPFADE`.
 - Ringgrafik zum Hineinklicken, für jede Platte und für alle zusammen („Alle Platten als Ring ansehen“ auf der Startseite). Ein Klick auf einen Ordner macht ihn zur Mitte, ein Klick in die Mitte führt zurück; oben steht der Pfad. Daneben stehen dieselben Einträge als Liste. Der Zurück-Knopf des Browsers funktioniert, und jede Ansicht lässt sich als Lesezeichen speichern.
 - In der Ringgrafik tragen Dateien einen hellen Ton ihrer Farbe. Beim Blick auf eine ganze Platte oder alle Platten ist der freie Platz als gestricheltes Stück zu sehen (abschaltbar) und steht in der Mitte; eine kurze Erklärung sagt, was innen und außen steht.
 - Belegter Platz, den das Programm keinem Ordner zuordnen kann, erscheint auf der obersten Ebene einer Platte als „(nicht zuordenbar)“.
