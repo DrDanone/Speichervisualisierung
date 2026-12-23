@@ -49,3 +49,37 @@ func TestStartbeschreibungFuerZimaOS(t *testing.T) {
 		}
 	}
 }
+
+// Alle Startbeschreibungen geben dem Programm genau ein zusätzliches Recht
+// (alles lesen) und nie Administratorrechte.
+func TestStartbeschreibungenVergebenNurDasLeserecht(t *testing.T) {
+	for _, name := range []string{"docker-compose.zimaos.yml", "docker-compose.test.yml", "scripts/server/testfassung/docker-compose.yml"} {
+		raw, err := os.ReadFile("../../" + name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var lines []string
+		for _, line := range strings.Split(string(raw), "\n") {
+			if !strings.HasPrefix(strings.TrimSpace(line), "#") {
+				lines = append(lines, line)
+			}
+		}
+		text := strings.Join(lines, "\n")
+		for _, want := range []string{
+			"    user: \"999:1000\"\n",
+			"    cap_drop:\n      - ALL\n    cap_add:\n      - DAC_READ_SEARCH\n    ",
+		} {
+			if !strings.Contains(text, want) {
+				t.Errorf("%s: erwartet %q", name, want)
+			}
+		}
+		if strings.Count(text, "cap_add:") != 1 || regexp.MustCompile(`cap_add:\n      - .*\n      - `).MatchString(text) {
+			t.Errorf("%s: mehr als ein zusätzliches Recht", name)
+		}
+		for _, bad := range []string{"privileged", "devices:", "seccomp", "no-new-privileges"} {
+			if strings.Contains(text, bad) {
+				t.Errorf("%s: %q hat hier nichts zu suchen", name, bad)
+			}
+		}
+	}
+}

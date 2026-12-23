@@ -26,6 +26,7 @@ import (
 	"github.com/drdanone/speichervisualisierung/internal/check"
 	"github.com/drdanone/speichervisualisierung/internal/config"
 	"github.com/drdanone/speichervisualisierung/internal/history"
+	"github.com/drdanone/speichervisualisierung/internal/rights"
 	"github.com/drdanone/speichervisualisierung/internal/scan"
 	"github.com/drdanone/speichervisualisierung/internal/scheduler"
 	"github.com/drdanone/speichervisualisierung/internal/store"
@@ -38,7 +39,26 @@ var version = "entwicklung"
 const shutdownTimeout = 10 * time.Second
 
 func main() {
-	os.Exit(run(os.Args[1:], os.Getenv, os.Stdout, os.Stderr))
+	args := os.Args[1:]
+	// Nur der Webserver liest die Platten; die Hilfsbefehle brauchen keine
+	// zusätzlichen Rechte.
+	if len(args) == 0 {
+		logRights(slog.New(slog.NewTextHandler(os.Stdout, nil)), rights.Restrict)
+	}
+	os.Exit(run(args, os.Getenv, os.Stdout, os.Stderr))
+}
+
+// logRights richtet die Rechte ein und sagt im Protokoll, was gilt.
+func logRights(logger *slog.Logger, restrict func() (bool, error)) {
+	readAll, err := restrict()
+	switch {
+	case err != nil:
+		logger.Error("Gesperrte Ordner werden nicht mitgelesen", "fehler", err)
+	case readAll:
+		logger.Info("Gesperrte Ordner werden mitgelesen (nur Lesen)")
+	default:
+		logger.Info("Gesperrte Ordner werden nicht mitgelesen: Die Startbeschreibung vergibt das Leserecht nicht")
+	}
 }
 
 func run(args []string, getenv func(string) string, stdout, stderr io.Writer) int {

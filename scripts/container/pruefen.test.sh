@@ -178,6 +178,8 @@ case "$*" in
   *"State.Status"*) echo "running/healthy" ;;
   *"RestartPolicy"*) echo "unless-stopped" ;;
   *"exec wetter-test id -u"*) echo "999" ;;
+  *"exec wetter-test cat /proc/1/status"*)
+    printf 'CapPrm:\t0000000000000004\nCapEff:\t0000000000000004\nNoNewPrivs:\t1\nSeccomp_filters:\t2\n' ;;
   "logs wetter-test") echo "Protokollzeile des Containers" ;;
   *"/speicher schreibprobe"*) if [ -n "${ERSATZ_SCHREIBPROBE_SCHEITERT:-}" ]; then exit 1; fi ;;
 esac

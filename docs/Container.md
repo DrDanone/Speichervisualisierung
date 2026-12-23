@@ -35,6 +35,11 @@ Egal in welcher Programmiersprache das Programm geschrieben ist:
 
 - Das Programm hört **im Container auf Port 8080**. Welcher Port auf dem Server dazugehört, steht in den Startbeschreibungen.
 - Der Container läuft **ohne Administratorrechte**: als der Benutzer, dem der Datenordner auf dem Server gehört, ohne Sonderrechte.
+  **Ausnahme in diesem Projekt** (Entscheidung von Markus am 23.12.2026): Das Programm darf auch gesperrte Ordner und Dateien **lesen** (`cap_add: DAC_READ_SEARCH`), damit ihr Platz mitgezählt wird. Schreiben darf es dadurch nirgends mehr als vorher. So ist das gelöst:
+  - Das Recht hängt an der Programmdatei (`cmd/dateirecht`, beim Bau). Ohne `cap_add` in der Startbeschreibung läuft das Programm wie bisher.
+  - `no-new-privileges` steht deshalb nicht mehr in den Startbeschreibungen, es machte das Recht wirkungslos. Das Programm setzt diese Sperre nach dem Start selbst.
+  - Dasselbe Recht würde auch erlauben, Dateien an den Einbindungen vorbei zu öffnen, sogar zum Schreiben (`open_by_handle_at`). Das Programm sperrt diesen Aufruf für sich, bevor es das Recht benutzt (`internal/rights`). Klappt die Sperre nicht, gibt es das Recht ab.
+  - Im Bild darf keine Datei mit `setuid`/`setgid` liegen; der Start-Test prüft das.
 - Der Container **startet nach einem Neustart des Servers von selbst** wieder (`restart: unless-stopped`).
 - Der Container hat eine **Selbstprüfung** (`HEALTHCHECK` im `Dockerfile`), an der Docker erkennt, ob das Programm gesund ist.
 - Das Programm liefert sein **Logo unter `/logo.svg`** aus. Die Kachel in ZimaOS lädt es in diesem Projekt direkt aus dem öffentlichen Repo (`raw.githubusercontent.com`), damit keine Serveradresse in den Startbeschreibungen steht.
@@ -146,7 +151,8 @@ Aus dem Chat ist der Server nicht erreichbar. Diese Punkte prüft Claude in Clau
 | Zeigt die Kachel das Logo, wenn es als SVG aus dem öffentlichen Repo kommt (`raw.githubusercontent.com/…/logo.svg`)? | ja | Offen, wird in Karte #5 (Probeprojekt) geklärt: erst möglich, wenn Markus die Datei in ZimaOS installiert |
 | Holt der Server ein öffentliches Bild aus der GitHub-Ablage ohne Anmeldung und startet die Testfassung? | ja | Ja: Das Bild `pr-10` wurde ohne Anmeldung geholt, der Container meldet „healthy“, Seite und `/logo.svg` antworten auf Port 9100. Bestätigt am 16.11.2026 |
 | Sind auch Ordner, die in einer Platte zusätzlich eingehängt sind, schreibgeschützt? Nachsehen mit `/proc/self/mountinfo` im laufenden Container | ja | **Nein.** Bei der von ZimaOS installierten App gilt `read_only` nur für die oberste Ebene (23.12.2026); ein Probe-Container mit Docker direkt war strenger und taugt dafür nicht. Die Angabe `bind.recursive` lehnt ZimaOS beim Installieren ab. Deshalb verdecken leere, schreibgeschützte Ordner (`tmpfs`) `/platten/zimaos-hd/.media` und `/platten/zimaos-hd/.docker`. Kommt irgendwo eine neue Untereinhängung dazu, ist sie beschreibbar: bei jeder „Version freigeben“ in mountinfo nachsehen. `casaos-cli app-management install --dry-run` taugt nicht zur Vorprüfung, es nimmt auch eine abgelehnte Datei an |
-| Sind die Platten im echten Container wirklich schreibgeschützt, auch `/platten/zimaos-hd/.media`? | ja | Bestanden am 23.12.2026 auf der obersten Ebene aller Platten (v0.1.0). Bei jeder „Version freigeben“ wiederholen: im echten Container `/speicher schreibprobe` für jede `/platten/…` ausführen. Sie muss überall „schreibgeschützt“ melden; `/platten/zimaos-hd/.media` und `/platten/zimaos-hd/.docker` sind dort leer |
+| Sind die Platten im echten Container wirklich schreibgeschützt, auch `/platten/zimaos-hd/.media`? | ja | Bestanden am 23.12.2026 auf der obersten Ebene aller Platten (v0.1.0). Bei jeder „Version freigeben“ wiederholen: im echten Container `/speicher schreibprobe` für jede `/platten/…` ausführen. Sie muss überall „schreibgeschützt“ melden; `/platten/zimaos-hd/.media` und `/platten/zimaos-hd/.docker` sind dort leer. Auf `.docker` meldet die Probe wegen fehlender Rechte „beweist nichts“; dort zählt nur `/proc/self/mountinfo` (dort muss für den Pfad ein `tmpfs` mit `ro` stehen) |
+| Darf das Programm gesperrte Ordner lesen, und nur das? | ja | Nach dem Neu-Einrichten prüfen: `docker exec <container> cat /proc/1/status` zeigt `CapEff: 0000000000000004`, `NoNewPrivs: 1`, `Seccomp_filters: 2`; im Protokoll steht „Gesperrte Ordner werden mitgelesen“ |
 
 ## 10. Auf dem Mac prüfen
 
@@ -184,6 +190,8 @@ Ausnahmen für einzelne Funde sind nicht vorgesehen (`SECURITY.md`, „Fremder C
 ## 12. Die App startet nicht
 
 Für Markus: Die App startet nur, wenn alle eingetragenen Platten da sind. Fehlt beim Start eine, startet die ganze App nicht; das ist so gewollt. Die Seite kann das dann nicht selbst melden.
+
+Für die Fehlersuche: Die App startet auch dann nicht, wenn es auf der Systemplatte den Ordner `/DATA/.docker` oder `/DATA/.media` nicht gibt. Über beiden liegt ein leerer Ordner (`tmpfs`), und den kann Docker auf der schreibgeschützten Platte nicht selbst anlegen.
 
 1. Die Platte anschließen und einschalten.
 2. In ZimaOS nachsehen, ob sie erscheint.
