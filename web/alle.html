@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Alle Platten – Speicher</title>
+    <link rel="icon" href="/logo.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/style.css">
+    {{if .HasData}}<script type="module" src="/ring.js"></script>{{end}}
+  </head>
+  <body>
+    <main class="wide">
+      <p class="back"><a href="/">Zurück zur Übersicht</a></p>
+      <h1>Alle Platten</h1>
+      {{if .HasData}}{{template "ring" "alle"}}{{else}}<p>Noch keine Daten eingelesen.</p>{{end}}
+    </main>
+    <footer>Fassung {{.Version}}</footer>
+  </body>
+</html>

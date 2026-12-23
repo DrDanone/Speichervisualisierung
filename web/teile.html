@@ -14,3 +14,16 @@
   {{range .Notes}}<p class="note">{{.}}</p>
   {{end}}
 </article>{{end}}
+
+{{define "ring"}}<noscript><p class="hint">Die Ringgrafik braucht JavaScript.</p></noscript>
+<section class="explorer" id="explorer" data-disk="{{.}}" aria-label="Ordner" hidden>
+  <nav aria-label="Pfad"><ol class="crumbs" id="crumbs"></ol></nav>
+  <p class="notice" id="notice" role="status"></p>
+  <div class="explorer-body">
+    <div class="ring-column">
+      <svg class="ring" id="ring" viewBox="-200 -200 400 400" role="group" aria-label="Ringgrafik; dieselben Ordner stehen in der Liste daneben"></svg>
+      <p class="detail" id="detail" aria-live="polite"></p>
+    </div>
+    <ul class="entries" id="entries"></ul>
+  </div>
+</section>{{end}}

@@ -31,6 +31,12 @@ type diskData struct {
 	Missing bool // die Adresse nennt keine bekannte Platte
 }
 
+// allData sind die Angaben für die Seite „Alle Platten“.
+type allData struct {
+	Version string
+	HasData bool
+}
+
 // totalData ist der Balken über alle Platten.
 type totalData struct {
 	Text  string // „12,3 TB von 18,0 TB belegt · 5,7 TB frei (32 %)“
@@ -44,6 +50,7 @@ type diskCard struct {
 	Color       string // Farbklasse ihres Abschnitts im Gesamtbalken, leer ohne Abschnitt
 	Numbers     string // „1,2 TB von 4,0 TB belegt · 2,8 TB frei“, leer ohne Daten
 	Meter       *meter
+	HasTree     bool // es gibt Ordner für die Ringgrafik
 	Full        bool // mindestens 90 % belegt
 	Alert       string
 	Notes       []string
@@ -137,7 +144,7 @@ func diskCards(res *scan.Result) []diskCard {
 	}
 	cards := make([]diskCard, 0, len(res.Disks))
 	for _, d := range res.Disks {
-		card := diskCard{Name: d.Name, Label: d.Label, Link: "/platte/" + d.Name, Color: colors[d.Name]}
+		card := diskCard{Name: d.Name, Label: d.Label, Link: "/platte/" + d.Name, Color: colors[d.Name], HasTree: d.HasData()}
 		switch {
 		case d.SameAs != "":
 			card.Notes = append(card.Notes, "liegt auf derselben Platte wie "+labelOf(res, d.SameAs))

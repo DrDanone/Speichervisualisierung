@@ -6,6 +6,8 @@ Hier steht pro Version, was neu ist, was behoben wurde und was sich geändert ha
 
 ### Neu
 
+- Ringgrafik zum Hineinklicken, für jede Platte und für alle zusammen („Alle Platten als Ring ansehen“ auf der Startseite). Ein Klick auf einen Ordner macht ihn zur Mitte, ein Klick in die Mitte führt zurück; oben steht der Pfad. Daneben stehen dieselben Einträge als Liste. Der Zurück-Knopf des Browsers funktioniert, und jede Ansicht lässt sich als Lesezeichen speichern.
+- Belegter Platz, den das Programm keinem Ordner zuordnen kann, erscheint auf der obersten Ebene einer Platte als „(nicht zuordenbar)“.
 - Die Startseite zeigt oben die Summe über alle Festplatten mit einem großen Balken und farbigen Abschnitten je Platte, darunter je Platte eine Karte mit Balken, Zahlen und Füllstand. Ab 90 % ist eine Platte als „fast voll“ gekennzeichnet (orange, ab 95 % rot). Liegen zwei Einträge auf derselben Platte, zählt sie in der Summe nur einmal.
 - Jede Platte hat eine eigene Seite, die sich mit einem Klick auf ihre Karte öffnet.
 - War eine Platte beim letzten Einlesen nicht erreichbar oder hatte sie Lesefehler, sagt ihre Karte das deutlich und was zu tun ist.

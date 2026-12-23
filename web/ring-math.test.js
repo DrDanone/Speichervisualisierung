@@ -1,0 +1,70 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import {
+  arcPath, formatFiles, formatPercent, formatSize, listColors, pageQuery, ringSegments,
+} from './ring-math.js';
+
+const dir = (n, s, c) => ({ n, s, f: 1, c });
+
+test('Winkel sind proportional zur Größe, Unterordner liegen in ihrem Ordner', () => {
+  const tree = dir('A', 100, [dir('gross', 75, [dir('innen', 25)]), dir('klein', 25)]);
+  const got = ringSegments(tree).map((s) => [s.node.n, s.level, s.start, s.end]);
+  assert.deepEqual(got, [['gross', 1, 0, 270], ['innen', 2, 0, 90], ['klein', 1, 270, 360]]);
+});
+
+test('Farben: Ordner der ersten Ebene je eine, Unterordner dieselbe, Dateien grau', () => {
+  const tree = dir('A', 100, [
+    dir('eins', 40, [dir('innen', 20), { n: 'f', s: 20, f: 1, file: true }]),
+    dir('zwei', 40),
+    { n: '(weitere)', s: 20, f: 2, agg: true },
+  ]);
+  const got = Object.fromEntries(ringSegments(tree).map((s) => [s.node.n, s.color]));
+  assert.deepEqual(got, { eins: 'farbe0', innen: 'farbe0', f: 'grau', zwei: 'farbe1', '(weitere)': 'grau' });
+  assert.deepEqual(listColors(tree.c), ['farbe0', 'farbe1', 'grau']);
+  assert.deepEqual(listColors([{ n: 'P', farbe: 'farbe3' }]), ['farbe3']);
+});
+
+test('Pfade folgen den Schlüsseln der Platten', () => {
+  const tree = dir('Alle', 10, [{ n: 'HDD 1', k: 'hdd1', s: 10, f: 1, c: [dir('x', 10)] }]);
+  assert.deepEqual(ringSegments(tree).map((s) => s.path), [['hdd1'], ['hdd1', 'x']]);
+});
+
+test('Abschnitte unter 0,5 Grad werden nicht einzeln gezeichnet', () => {
+  const tiny = Array.from({ length: 100 }, (_, i) => dir(`t${i}`, 1));
+  const segments = ringSegments(dir('A', 1000, [dir('gross', 900), ...tiny]));
+  assert.equal(segments.length, 2);
+  assert.equal(segments[1].node.n, '100 kleine Einträge');
+  assert.equal(segments[1].node.s, 100);
+  assert.equal(segments[1].folder, false);
+  assert.equal(ringSegments(dir('A', 10000, [dir('gross', 9999), dir('winzig', 1)])).length, 1);
+});
+
+test('nur drei Ringe, leerer Ordner ohne Abschnitte', () => {
+  const tree = dir('A', 1, [dir('1', 1, [dir('2', 1, [dir('3', 1, [dir('4', 1)])])])]);
+  assert.equal(ringSegments(tree).length, 3);
+  assert.deepEqual(ringSegments(dir('leer', 0)), []);
+});
+
+test('Ringabschnitt als SVG-Pfad, voller Kreis in zwei Hälften', () => {
+  assert.equal(arcPath(1, 2, 0, 90), 'M 0 -2 A 2 2 0 0 1 2 0 L 1 0 A 1 1 0 0 0 0 -1 Z');
+  assert.equal(arcPath(1, 2, 0, 360).match(/M /g).length, 2);
+});
+
+test('Größen wie auf dem Server', () => {
+  const cases = [
+    [0, '0 Bytes'], [999, '999 Bytes'], [1000, '1,0 kB'], [1_500_000, '1,5 MB'],
+    [999_949_999, '999,9 MB'], [999_950_000, '1,0 GB'], [1_180_000_000_000, '1,2 TB'],
+    [1_000_000_000_000_000, '1,0 PB'],
+  ];
+  for (const [bytes, want] of cases) assert.equal(formatSize(bytes), want);
+});
+
+test('Anteil, Anzahl und Adresse', () => {
+  assert.equal(formatPercent(1, 3), '33,3 %');
+  assert.equal(formatPercent(1, 100000), 'unter 0,1 %');
+  assert.equal(formatPercent(0, 0), '0,0 %');
+  assert.equal(formatFiles(1), '1 Datei');
+  assert.equal(formatFiles(12345), '12.345 Dateien');
+  assert.equal(pageQuery(''), '');
+  assert.equal(pageQuery('a b/c&d'), '?pfad=a%20b%2Fc%26d');
+});

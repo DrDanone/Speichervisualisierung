@@ -74,6 +74,6 @@ Füllt Claude bei „Projekt einrichten“. Die Seiten und eigene Prüfungen ste
 | Port echter Betrieb | 8101 (am 18.12.2026 als frei geprüft) |
 | Port Testfassung | 9101 (am 18.12.2026 als frei geprüft) |
 | Programmiersprache | Go |
-| Testbefehl | `go test ./...` (die Prüfung auf GitHub läuft zusätzlich `gofmt -l .` und `go vet ./...`) |
-| Seiten im Start-Test | `/`, `/healthz`, `/api/status` und `/api/uebersicht` (dazu immer `/logo.svg`) |
+| Testbefehl | `go test ./...` und `node --test web/ring-math.test.js` (die Prüfung auf GitHub läuft zusätzlich `gofmt -l .` und `go vet ./...`) |
+| Seiten im Start-Test | `/`, `/alle`, `/healthz`, `/api/status` und `/api/uebersicht` (dazu immer `/logo.svg`) |
 | Board | 9 (`https://github.com/users/DrDanone/projects/9`), Nummer in `.github/board.json` |

@@ -6,15 +6,16 @@
     <title>{{if .Missing}}Platte unbekannt{{else}}{{.Disk.Label}}{{end}} – Speicher</title>
     <link rel="icon" href="/logo.svg" type="image/svg+xml">
     <link rel="stylesheet" href="/style.css">
+    {{if and (not .Missing) .Disk.HasTree}}<script type="module" src="/ring.js"></script>{{end}}
   </head>
   <body>
-    <main>
+    <main{{if and (not .Missing) .Disk.HasTree}} class="wide"{{end}}>
       <p class="back"><a href="/">Zurück zur Übersicht</a></p>
       {{if .Missing}}
       <p>Diese Platte gibt es nicht (mehr) oder sie wurde noch nicht eingelesen.</p>
       {{else}}
       {{template "card" .Disk}}
-      <p class="hint">Die Ansicht der Ordner dieser Platte folgt in einer späteren Fassung.</p>
+      {{if .Disk.HasTree}}{{template "ring" .Disk.Name}}{{end}}
       {{end}}
     </main>
     <footer>Fassung {{.Version}}</footer>
