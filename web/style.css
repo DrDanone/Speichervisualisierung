@@ -659,7 +659,8 @@ a.button:hover {
 }
 
 .swatch.gesamt {
-  background: var(--text);
+  width: 1.6em;
+  background: repeating-linear-gradient(90deg, var(--text) 0 0.6em, transparent 0.6em 1em);
 }
 
 .trend h3 {

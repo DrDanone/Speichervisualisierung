@@ -3,8 +3,11 @@ package history
 import (
 	"cmp"
 	"math"
+	"path"
 	"slices"
 	"time"
+
+	"github.com/drdanone/speichervisualisierung/internal/scan"
 )
 
 // Point ist der belegte Platz zu einem Zeitpunkt.
@@ -89,7 +92,27 @@ func Total(entries []Entry, parts [][]string) (all, complete []Point) {
 	return all, complete
 }
 
-// Changes vergleicht je Platte ihren ersten mit ihrem letzten Eintrag. Neue
+// Swaps nennt je Platte, wann sie zuletzt gegen eine andere Größe getauscht
+// wurde (Zeitpunkt des ersten Eintrags danach); null ohne Tausch.
+func Swaps(entries []Entry, parts [][]string) []time.Time {
+	swaps := make([]time.Time, len(parts))
+	for i, names := range parts {
+		var total int64
+		for _, e := range entries {
+			if d := e.disk(names); d != nil {
+				if scan.Swapped(total, d.Total) {
+					swaps[i] = e.Time
+				}
+				total = d.Total
+			}
+		}
+	}
+	return swaps
+}
+
+// Changes vergleicht je Platte ihren ersten mit ihrem letzten Eintrag, nach
+// einem Plattentausch erst ab diesem: Alte und neue Platte zu vergleichen
+// ergäbe Zuwächse, die es nie gab. Neue
 // Ordner zählen mit ihrer ganzen Größe, verschwundene mit ihrer ganzen Größe
 // als Minus. Sortiert vom größten Zuwachs zum größten Verlust.
 func Changes(entries []Entry, names []string) []Change {
@@ -98,7 +121,7 @@ func Changes(entries []Entry, names []string) []Change {
 		var first, last *Disk
 		for _, e := range entries {
 			if d := e.disk([]string{name}); d != nil {
-				if first == nil {
+				if first == nil || scan.Swapped(last.Total, d.Total) {
 					first = d
 				}
 				last = d
@@ -122,6 +145,26 @@ func Changes(entries []Entry, names []string) []Change {
 		return cmp.Or(cmp.Compare(b.Delta, a.Delta), cmp.Compare(a.Disk, b.Disk), cmp.Compare(a.Folder, b.Folder))
 	})
 	return changes
+}
+
+// Condense lässt einen Ordner weg, wenn mehr als die Hälfte seiner
+// Veränderung aus einem einzigen Unterordner stammt, der dann selbst in der
+// Liste steht (wie bei den größten Ordnern).
+func Condense(changes []Change) []Change {
+	type key struct{ disk, folder string }
+	delta := map[key]int64{}
+	for _, c := range changes {
+		delta[key{c.Disk, c.Folder}] = c.Delta
+	}
+	covered := map[key]bool{}
+	for _, c := range changes {
+		parent := key{c.Disk, path.Dir(c.Folder)}
+		p := delta[parent]
+		if (p > 0 && c.Delta > p/2) || (p < 0 && c.Delta < p/2) {
+			covered[parent] = true
+		}
+	}
+	return slices.DeleteFunc(slices.Clone(changes), func(c Change) bool { return covered[key{c.Disk, c.Folder}] })
 }
 
 // MonthsUntilFull schreibt das Wachstum der letzten 90 Tage geradlinig fort

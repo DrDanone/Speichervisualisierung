@@ -70,7 +70,7 @@ function drawChart(lines) {
 
 function drawGrowth(changes, period) {
   byId('growth').hidden = period === undefined;
-  byId('growth-period').textContent = changes.length ? period ?? '' : 'In diesem Zeitraum hat sich kein Ordner verändert.';
+  byId('growth-period').textContent = changes.length ? period ?? '' : 'In diesem Zeitraum hat sich kein Ordner nennenswert verändert.';
   byId('growth-rows').replaceChildren(...changes.map((change) => {
     const row = element('tr');
     row.append(element('td', {}, change.ordner), element('td', {}, change.text));
@@ -91,6 +91,7 @@ async function load(days) {
     notice.textContent = response.ok ? (body.hinweise ?? []).join(' ') : body.fehler;
     const lines = response.ok ? body.linien : [];
     byId('trend-chart').hidden = lines.length === 0;
+    byId('trend-since').textContent = (response.ok && body.seit) || '';
     if (lines.length) drawChart(lines);
     else shown = null;
     byId('trend-forecast').textContent = (response.ok && body.prognose) || '';

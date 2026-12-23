@@ -16,7 +16,9 @@ import (
 const (
 	defaultTrendDays = 90
 	maxTrendDays     = 3 * 366 // länger bewahrt der Verlauf nichts auf
-	forecastLoadDays = 90      // so weit zurück schaut die Schätzung
+	// So weit vor dem Zeitraum wird mitgelesen, damit eine dort fehlende
+	// Platte mit ihrem letzten Wert zählt und die Schätzung 90 Tage hat.
+	lookbackYears    = 1
 	grownCount       = 10
 	shrunkCount      = 5
 	minChange        = 1_000_000 // kleinere Änderungen sind Rauschen
@@ -32,6 +34,7 @@ type trendJSON struct {
 	Lines []trendLine `json:"linien"` // leer, solange es keine zwei Punkte gibt
 	// Ordner mit dem größten Zuwachs, danach die am stärksten geschrumpften.
 	Changes  []trendChange `json:"gewachsen"`
+	Since    string        `json:"seit,omitempty"` // „Seit …: 4,2 GB mehr belegt.“
 	Period   string        `json:"zeitraum,omitempty"`
 	Forecast string        `json:"prognose,omitempty"`
 	Notes    []string      `json:"hinweise,omitempty"`
@@ -107,13 +110,9 @@ func (s *server) handleTrend(w http.ResponseWriter, r *http.Request) {
 	var entries []history.Entry
 	var total int
 	if s.opts.History != nil {
-		loadSince := since
-		if early := now.AddDate(0, 0, -forecastLoadDays); early.Before(loadSince) {
-			loadSince = early
-		}
 		var bad int
 		var err error
-		entries, total, bad, err = s.opts.History(loadSince)
+		entries, total, bad, err = s.opts.History(since.AddDate(-lookbackYears, 0, 0))
 		if err != nil {
 			s.opts.Logger.Error("Verlauf lässt sich nicht lesen", "fehler", err)
 			s.writeJSON(w, http.StatusInternalServerError, treeError{Message: "Der Verlauf lässt sich nicht lesen. Näheres steht im Protokoll der App."})
@@ -147,14 +146,66 @@ func (s *server) handleTrend(w http.ResponseWriter, r *http.Request) {
 		}
 		out.Lines = append(out.Lines, trendLine{Name: strings.Join(labels, " und "), Color: colors[parts[i][0]], Points: trendPoints(points)})
 	}
-	if disk == allDisks {
-		out.Lines = append(out.Lines, trendLine{Name: "Gesamt", Color: "gesamt", Points: trendPoints(all)})
-		_, complete := history.Total(entries, parts)
-		out.Forecast = forecastText(complete, scan.Summarize(res).Free, now)
+
+	swaps := history.Swaps(entries, parts)
+	var lastSwap time.Time
+	for i, swap := range swaps {
+		if swap.After(lastSwap) {
+			lastSwap = swap
+		}
+		if !swap.IsZero() && !swap.Before(since) {
+			out.Notes = append(out.Notes, fmt.Sprintf("%s: Platte getauscht (andere Größe), Stand %s. Tabelle und Schätzung rechnen erst ab da.",
+				out.Lines[i].Name, formatTime(swap)))
+		}
 	}
-	out.Period = "Verglichen: " + formatTime(all[0].Time) + " und " + formatTime(all[len(all)-1].Time) + ". Ein Ordner zählt auch beim Ordner darüber mit."
-	out.Changes = trendChanges(res, history.Changes(shown, names))
+
+	var summed []history.Point
+	if disk == allDisks {
+		// Die Summe erst ab dem Zeitpunkt, zu dem jede Platte einmal vorkam;
+		// davor sähe das Dazukommen einer Platte wie Zuwachs aus.
+		_, complete := history.Total(entries, parts)
+		summed = fromTime(complete, since)
+		if len(summed) < len(all) {
+			out.Notes = append(out.Notes, "Die Linie „Gesamt“ beginnt erst, seit alle Platten aufgezeichnet sind.")
+		}
+		if len(summed) > 0 {
+			out.Lines = append(out.Lines, trendLine{Name: "Gesamt", Color: "gesamt", Points: trendPoints(summed)})
+		}
+		out.Forecast = forecastText(fromTime(complete, lastSwap), scan.Summarize(res).Free, now)
+	} else {
+		summed = history.Lines(shown, parts)[0]
+	}
+	out.Since = sinceText(summed)
+	out.Period = "Verglichen: " + formatTime(all[0].Time) + " und " + formatTime(all[len(all)-1].Time) +
+		". Steckt mehr als die Hälfte einer Veränderung in einem Unterordner, steht nur dieser da."
+	out.Changes = trendChanges(res, history.Condense(history.Changes(shown, names)))
 	s.writeJSON(w, http.StatusOK, out)
+}
+
+// fromTime sind die Punkte ab since.
+func fromTime(points []history.Point, since time.Time) []history.Point {
+	for len(points) > 0 && points[0].Time.Before(since) {
+		points = points[1:]
+	}
+	return points
+}
+
+// sinceText sagt in einem Satz, was sich seit dem ersten Punkt geändert hat.
+// Die Grafik beginnt bei null und zeigt kleine Änderungen kaum.
+func sinceText(points []history.Point) string {
+	if len(points) < 2 {
+		return ""
+	}
+	first := points[0]
+	delta := points[len(points)-1].Used - first.Used
+	text := "kaum verändert"
+	switch {
+	case delta >= minChange:
+		text = formatSize(delta) + " mehr belegt"
+	case delta <= -minChange:
+		text = formatSize(-delta) + " weniger belegt"
+	}
+	return "Seit " + first.Time.In(time.Local).Format("02.01.2006") + ": " + text + "."
 }
 
 // trendChanges wählt die größten Zuwächse und danach die größten Verluste.

@@ -104,3 +104,16 @@ kaputt
 		t.Errorf("%+v, gesamt %d, beschädigt %d, %v", entries, total, bad, err)
 	}
 }
+
+func TestUeberordnerNurOhneBeherrschendenUnterordner(t *testing.T) {
+	got := Condense([]Change{
+		{"a", "Medien", 25}, {"a", "Medien/Filme", 19},
+		{"a", "Fotos", 20}, {"a", "Fotos/2025", 10},
+		{"a", "Alt", -30}, {"a", "Alt/Kopie", -30},
+		{"b", "Medien", 5},
+	})
+	want := []Change{{"a", "Medien/Filme", 19}, {"a", "Fotos", 20}, {"a", "Fotos/2025", 10}, {"a", "Alt/Kopie", -30}, {"b", "Medien", 5}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("%+v", got)
+	}
+}

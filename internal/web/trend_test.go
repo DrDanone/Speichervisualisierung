@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -63,7 +64,7 @@ func TestVerlaufAllerPlatten(t *testing.T) {
 	for _, c := range got.Changes {
 		rows = append(rows, c.Folder+" "+c.Text)
 	}
-	want := "A › Filme +19,0 MB|A › Filme › Neu +19,0 MB|B › Fotos -19,0 MB"
+	want := "A › Filme › Neu +19,0 MB|B › Fotos -19,0 MB"
 	if strings.Join(rows, "|") != want {
 		t.Errorf("Tabelle: %s", strings.Join(rows, "|"))
 	}
@@ -79,7 +80,7 @@ func TestVerlaufSchaetzungUndEinePlatte(t *testing.T) {
 		t.Errorf("Schätzung %q bei %d Tagen", got.Forecast, got.Days)
 	}
 	got := trendAnswer(t, handler, "/api/verlauf?platte=a&tage=365")
-	if len(got.Lines) != 1 || got.Lines[0].Name != "A" || len(got.Changes) != 2 {
+	if len(got.Lines) != 1 || got.Lines[0].Name != "A" || len(got.Changes) != 1 {
 		t.Errorf("eine Platte: %+v %+v", got.Lines, got.Changes)
 	}
 }
@@ -129,5 +130,83 @@ func TestSchaetzungstext(t *testing.T) {
 		if (want == "") != (got == "") || !strings.Contains(got, want) {
 			t.Errorf("frei %d: %q", free, got)
 		}
+	}
+}
+
+// historyServer liefert die Einträge wie history.LoadSince.
+func historyServer(t *testing.T, entries []history.Entry, disks ...*scan.DiskResult) http.Handler {
+	t.Helper()
+	return newTestServer(t, Options{
+		Scanner: &fakeScanner{status: scan.Status{Current: &scan.Result{Disks: disks}}},
+		Now:     func() time.Time { return trendNow },
+		History: func(since time.Time) ([]history.Entry, int, int, error) {
+			var out []history.Entry
+			for _, e := range entries {
+				if !e.Time.Before(since) {
+					out = append(out, e)
+				}
+			}
+			return out, len(entries), 0, nil
+		},
+	})
+}
+
+func dayEntry(daysAgo int, disks ...history.Disk) history.Entry {
+	return history.Entry{Time: trendNow.AddDate(0, 0, -daysAgo), Disks: disks}
+}
+
+func sums(line trendLine) []int64 {
+	var out []int64
+	for _, p := range line.Points {
+		out = append(out, p.Used)
+	}
+	return out
+}
+
+func TestGesamtSpringtNichtWennPlatteAmAnfangFehlt(t *testing.T) {
+	a := history.Disk{Name: "a", Used: 3_500_000_000}
+	b := history.Disk{Name: "b", Used: 6_200_000_000}
+	disks := []*scan.DiskResult{treeDisk("a", 1, folder("A", 1)), treeDisk("b", 1, folder("B", 1))}
+
+	// b fehlt am Anfang der 30 Tage, war davor aber da: zählt mit.
+	handler := historyServer(t, []history.Entry{dayEntry(40, a, b), dayEntry(25, a), dayEntry(1, a, b)}, disks...)
+	got := trendAnswer(t, handler, "/api/verlauf?tage=30")
+	if total := got.Lines[len(got.Lines)-1]; total.Name != "Gesamt" || !slices.Equal(sums(total), []int64{9_700_000_000, 9_700_000_000}) {
+		t.Errorf("Gesamt: %+v", total)
+	}
+	if got.Since == "" || !strings.HasSuffix(got.Since, "kaum verändert.") {
+		t.Errorf("Satz: %q", got.Since)
+	}
+
+	// b kommt neu dazu: Gesamt beginnt erst dann.
+	handler = historyServer(t, []history.Entry{dayEntry(20, a), dayEntry(10, a, b), dayEntry(1, a, b)}, disks...)
+	got = trendAnswer(t, handler, "/api/verlauf?tage=30")
+	total := got.Lines[len(got.Lines)-1]
+	if !slices.Equal(sums(total), []int64{9_700_000_000, 9_700_000_000}) || len(got.Notes) != 1 {
+		t.Errorf("neue Platte: %+v, %v", total, got.Notes)
+	}
+}
+
+func TestPlattentauschVerfaelschtTabelleUndSchaetzungNicht(t *testing.T) {
+	disk := func(total, used int64, folders map[string]int64) history.Disk {
+		return history.Disk{Name: "a", Total: total, Used: used, Folders: folders}
+	}
+	old := map[string]int64{"Alt": 3_700_000_000}
+	var entries []history.Entry
+	for d := 40; d > 10; d -= 5 {
+		entries = append(entries, dayEntry(d, disk(4_000_000_000, 3_700_000_000, old)))
+	}
+	entries = append(entries,
+		dayEntry(9, disk(10_000_000_000, 5_000_000_000, map[string]int64{"Medien": 5_000_000_000})),
+		dayEntry(1, disk(10_000_000_000, 5_010_000_000, map[string]int64{"Medien": 5_010_000_000})))
+	got := trendAnswer(t, historyServer(t, entries, treeDisk("a", 1, folder("A", 1))), "/api/verlauf")
+	if len(got.Changes) != 1 || got.Changes[0].Folder != "A › Medien" || got.Changes[0].Text != "+10,0 MB" {
+		t.Errorf("Tabelle: %+v", got.Changes)
+	}
+	if got.Forecast != "" { // erst 8 Tage seit dem Tausch
+		t.Errorf("Schätzung: %q", got.Forecast)
+	}
+	if len(got.Notes) != 1 || !strings.Contains(got.Notes[0], "getauscht") {
+		t.Errorf("Hinweis: %v", got.Notes)
 	}
 }

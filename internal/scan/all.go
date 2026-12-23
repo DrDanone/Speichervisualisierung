@@ -170,7 +170,11 @@ func unreachable(disk config.Disk, prev *DiskResult, reason string) *DiskResult 
 	return &DiskResult{Name: disk.Name, Label: disk.Label, Path: disk.Path, Error: reason, Started: now, Finished: now}
 }
 
-func deviates(total, previousTotal int64) bool {
+func deviates(total, previousTotal int64) bool { return Swapped(previousTotal, total) }
+
+// Swapped sagt, ob die Gesamtgröße so stark abweicht, dass dort eine andere
+// Platte steckt.
+func Swapped(previousTotal, total int64) bool {
 	if previousTotal <= 0 {
 		return false
 	}
