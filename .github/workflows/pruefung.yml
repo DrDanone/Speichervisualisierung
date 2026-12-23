@@ -68,6 +68,8 @@ jobs:
 
       - run: sh scripts/server/claude-zugang.test.sh
 
+      - run: sh scripts/server/startbeschreibung.test.sh
+
       - run: sh scripts/server/testfassung/umstellen.test.sh
 
       - run: sh scripts/server/testfassung/testplatten.test.sh

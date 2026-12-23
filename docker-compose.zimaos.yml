@@ -1,6 +1,8 @@
 # Startbeschreibung für den echten Betrieb als App in ZimaOS (docs/Container.md).
 #
-# Markus installiert diese Datei in ZimaOS als eigene App; daraus entsteht die
+# Claude füllt diese Datei mit den Festplatten des Servers
+# (scripts/server/startbeschreibung.sh); Markus installiert das Ergebnis in
+# ZimaOS als eigene App, daraus entsteht die
 # Kachel in der Übersicht. Eine neue Version trägt er in den Einstellungen der
 # App selbst ein (docs/Serverzugang.md, „Version freigeben“).
 name: speichervisualisierung
@@ -44,34 +46,25 @@ services:
       # Achtung: ZimaOS schützt so nur die oberste Ebene, nicht was darin
       # zusätzlich eingehängt ist. Unter /DATA wird das deshalb verdeckt
       # (siehe unten). Die genauere Angabe „recursive“ lehnt ZimaOS ab.
-      # Speicher
+      # Zwischen den Marken stehen im Repo nur Platzhalter (es ist
+      # öffentlich). Die echten Platten setzt scripts/server/startbeschreibung.sh
+      # ein; diese Datei hier lässt sich so nicht installieren.
+      # >>> Platten
+      # Platte1
       - type: bind
-        source: /media/Speicher
-        target: /platten/speicher
+        source: /media/Platte1
+        target: /platten/platte1
         read_only: true
         bind:
           create_host_path: false
-      # Laufwerk
+      # Platte2
       - type: bind
-        source: /media/Laufwerk
-        target: /platten/laufwerk
+        source: /media/Platte2
+        target: /platten/platte2
         read_only: true
         bind:
           create_host_path: false
-      # Backup
-      - type: bind
-        source: /media/Backup
-        target: /platten/backup
-        read_only: true
-        bind:
-          create_host_path: false
-      # SSD2
-      - type: bind
-        source: /media/SSD2
-        target: /platten/ssd2
-        read_only: true
-        bind:
-          create_host_path: false
+      # <<< Platten
       # ZimaOS-HD, die Systemplatte
       - type: bind
         source: /DATA
