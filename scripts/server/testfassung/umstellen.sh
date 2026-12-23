@@ -121,6 +121,8 @@ fi
 echo "» Warten, bis die neue Testfassung läuft und gesund ist …"
 i=0
 while :; do
+    # Verglichen wird nur die Kennung des Bildes: Nach einer Neuinstallation
+    # nennt ZimaOS das Bild ohne die Kennung des Standes (nur …:pr-<Nummer>).
     zustand="$(docker inspect -f '{{.Config.Image}} {{.Image}} {{.State.StartedAt}} {{if .State.Health}}{{.State.Health.Status}}{{end}}' "$CONTAINER" 2> /dev/null || true)"
     bild="${zustand%% *}"
     rest="${zustand#* }"
@@ -128,7 +130,7 @@ while :; do
     rest="${rest#* }"
     gestartet="${rest%% *}"
     gesund="${rest##* }"
-    if [ "$bild" = "$BILD:$FASSUNG@$STAND" ] && [ "$bildid" = "$BILDID" ] && expr "$gestartet" \> "$BEGINN" > /dev/null && [ "$gesund" = healthy ]; then
+    if [ "$bildid" = "$BILDID" ] && expr "$gestartet" \> "$BEGINN" > /dev/null && [ "$gesund" = healthy ]; then
         break
     fi
     i=$((i + 1))

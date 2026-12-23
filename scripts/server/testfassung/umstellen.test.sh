@@ -56,6 +56,7 @@ case "$1" in
     case "$*" in *State.Running*) echo "${ERSATZ_LAEUFT:-false}"; exit 0 ;; esac
     bild=$(sed -n 's/^    image: //p' "$TESTFASSUNG_ORDNER/docker-compose.yml")
     if [ "${ERSATZ_GESUND:-ja}" = ja ]; then gesund=healthy; else gesund=starting; fi
+    [ -z "${ERSATZ_KURZER_NAME:-}" ] || bild="${bild%@*}"
     echo "$bild ${ERSATZ_CONTAINERID:-sha256:neu} 2999-01-01T00:00:00.000000000Z $gesund" ;;
 esac
 DATEI
@@ -156,6 +157,11 @@ for fall in verwaist ohneliste; do
     fehler "trotz Abbruch ($fall) wurde etwas verändert" "$(cat "$arbeit/$fall.protokoll")"
   fi
 done
+
+# Nach einer Neuinstallation nennt der Container das Bild ohne @sha256; das
+# richtige Bild (gleiche Kennung) gilt trotzdem als umgestellt.
+anlegen kurz
+erwarte "kurzer Bildname mit richtiger Kennung wird als fertig gemeldet" 0 "zeigt jetzt pr-9" -- lauf kurz pr-9 ERSATZ_APPS=andere-app TESTFASSUNG_APPS="$arbeit/keine" ERSATZ_KURZER_NAME=ja
 
 # Läuft der Container noch mit einem anderen Stand des Bildes, scheitert das Skript.
 anlegen altstand
