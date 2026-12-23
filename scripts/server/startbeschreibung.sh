@@ -83,7 +83,7 @@ $namen
 LISTE
 
 if [ -n "$server" ]; then
-    printf 'PLATTEN=%szimaos-hd=ZimaOS-HD=/platten/zimaos-hd\n' "$platten"
+    printf 'PLATTEN=%szimaos-hd=ZimaOS-HD (Systemplatte)=/platten/zimaos-hd\n' "$platten"
     printf 'FREIGABEN=%s/platten/zimaos-hd=smb://%s/ZimaOS-HD\n' "$freigaben" "$server"
     printf 'SERVERPFADE=%s/platten/zimaos-hd=/DATA\n' "$pfade"
     exit 0

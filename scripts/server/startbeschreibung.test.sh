@@ -59,7 +59,7 @@ pruefe "alles schreibgeschützt" test \
 
 sh "$skript" --einstellungen server.test <"$tmp/mountinfo" >"$tmp/env" 2>/dev/null
 pruefe "PLATTEN" enthaelt "$tmp/env" \
-    'PLATTEN=alpha=Alpha=/platten/alpha;zwei-worte=Zwei Worte=/platten/zwei-worte;zimaos-hd=ZimaOS-HD=/platten/zimaos-hd'
+    'PLATTEN=alpha=Alpha=/platten/alpha;zwei-worte=Zwei Worte=/platten/zwei-worte;zimaos-hd=ZimaOS-HD (Systemplatte)=/platten/zimaos-hd'
 pruefe "FREIGABEN" enthaelt "$tmp/env" '/platten/alpha=smb://server.test/Alpha;'
 pruefe "SERVERPFADE" enthaelt "$tmp/env" '/platten/alpha=/media/Alpha;'
 
