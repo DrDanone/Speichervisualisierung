@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/drdanone/speichervisualisierung/internal/config"
+	"github.com/drdanone/speichervisualisierung/internal/history"
 	"github.com/drdanone/speichervisualisierung/internal/scan"
 	siteFiles "github.com/drdanone/speichervisualisierung/web"
 )
@@ -37,6 +38,8 @@ type Options struct {
 	Logger      *slog.Logger
 	NextScan    func() time.Time // freiwillig: nächstes Einlesen nach Zeitplan
 	Now         func() time.Time // Standard: time.Now
+	// History liest den Verlauf ab since (history.LoadSince); freiwillig.
+	History func(since time.Time) (entries []history.Entry, total, bad int, err error)
 }
 
 type server struct {
@@ -67,6 +70,7 @@ func New(opts Options) (http.Handler, error) {
 	mux.HandleFunc("GET /alle", s.handleAll)
 	mux.HandleFunc("GET /api/uebersicht", s.handleOverview)
 	mux.HandleFunc("GET /api/baum", s.handleTree)
+	mux.HandleFunc("GET /api/verlauf", s.handleTrend)
 	mux.HandleFunc("GET /groesste", s.handleLargestPage)
 	mux.HandleFunc("GET /api/groesste", s.handleLargest)
 	// Fremde Seiten dürfen das Einlesen nicht auslösen: Der Browser schickt
@@ -85,6 +89,9 @@ func New(opts Options) (http.Handler, error) {
 		"/buttons.js":   "text/javascript; charset=utf-8",
 		"/list.js":      "text/javascript; charset=utf-8",
 		"/list-math.js": "text/javascript; charset=utf-8",
+		"/history.js":   "text/javascript; charset=utf-8",
+		// Rechenteil der Verlaufsgrafik
+		"/history-math.js": "text/javascript; charset=utf-8",
 	} {
 		if err := s.addStatic(mux, path, contentType); err != nil {
 			return nil, err

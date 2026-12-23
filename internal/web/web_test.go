@@ -39,6 +39,8 @@ func TestSeitenAntworten(t *testing.T) {
 		{"/healthz", "text/plain; charset=utf-8"},
 		{"/style.css", "text/css; charset=utf-8"},
 		{"/app.js", "text/javascript; charset=utf-8"},
+		{"/history.js", "text/javascript; charset=utf-8"},
+		{"/history-math.js", "text/javascript; charset=utf-8"},
 	}
 	for _, c := range cases {
 		t.Run(c.path, func(t *testing.T) {

@@ -295,14 +295,22 @@ main.wide {
   fill: var(--segment);
 }
 
-.ring .farbe0 { --segment: #f2a541; }
-.ring .farbe1 { --segment: #5cc8a8; }
-.ring .farbe2 { --segment: #6fa8dc; }
-.ring .farbe3 { --segment: var(--color3); }
-.ring .farbe4 { --segment: #c76b98; }
-.ring .farbe5 { --segment: #8e7cc3; }
-.ring .farbe6 { --segment: #93a84f; }
-.ring .farbe7 { --segment: #b5655a; }
+.ring .farbe0,
+.chart .farbe0 { --segment: #f2a541; }
+.ring .farbe1,
+.chart .farbe1 { --segment: #5cc8a8; }
+.ring .farbe2,
+.chart .farbe2 { --segment: #6fa8dc; }
+.ring .farbe3,
+.chart .farbe3 { --segment: var(--color3); }
+.ring .farbe4,
+.chart .farbe4 { --segment: #c76b98; }
+.ring .farbe5,
+.chart .farbe5 { --segment: #8e7cc3; }
+.ring .farbe6,
+.chart .farbe6 { --segment: #93a84f; }
+.ring .farbe7,
+.chart .farbe7 { --segment: #b5655a; }
 .ring .grau { --segment: var(--gray); }
 
 /* Freier Platz: nur umrandet, damit er sich von allem Belegten abhebt. */
@@ -590,4 +598,91 @@ a.button:hover {
     content: attr(data-label) ": ";
     color: var(--muted);
   }
+}
+
+/* Verlauf */
+.trend {
+  margin-top: 1rem;
+}
+
+.ranges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-bottom: 0.75rem;
+}
+
+.ranges button[aria-pressed="true"],
+.ranges button[aria-pressed="true"]:hover {
+  background: var(--button);
+  border-color: var(--button);
+  color: #fff;
+}
+
+.chart {
+  display: block;
+  width: 100%;
+  height: auto;
+  touch-action: pan-y;
+}
+
+.chart text {
+  fill: var(--muted);
+  font-size: 12px;
+}
+
+.chart .grid {
+  stroke: var(--line);
+}
+
+.chart .cursor {
+  stroke: var(--muted);
+}
+
+.chart polyline {
+  fill: none;
+  stroke: var(--segment);
+  stroke-width: 2.5;
+}
+
+.chart circle {
+  fill: var(--segment);
+}
+
+.chart .gesamt {
+  --segment: var(--text);
+}
+
+/* Gestrichelt, damit eine darunter liegende Linie sichtbar bleibt. */
+.chart polyline.gesamt {
+  stroke-dasharray: 7 4;
+}
+
+.swatch.gesamt {
+  background: var(--text);
+}
+
+.trend h3 {
+  font-size: 1rem;
+  margin: 1.25rem 0 0.25rem;
+}
+
+.growth {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.95rem;
+}
+
+.growth th,
+.growth td {
+  text-align: left;
+  vertical-align: top;
+  padding: 0.35rem 0.25rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.growth th:last-child,
+.growth td:last-child {
+  text-align: right;
+  white-space: nowrap;
 }

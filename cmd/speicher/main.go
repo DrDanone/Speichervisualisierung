@@ -137,7 +137,8 @@ func serve(getenv func(string) string, logOut io.Writer) int {
 	}
 
 	handler, err := web.New(web.Options{Version: version, Problems: problems, Scanner: runner, Logger: logger, NextScan: nextScan,
-		Disks: cfg.Disks, Shares: cfg.Shares, ServerPaths: cfg.ServerPaths})
+		Disks: cfg.Disks, Shares: cfg.Shares, ServerPaths: cfg.ServerPaths,
+		History: func(since time.Time) ([]history.Entry, int, int, error) { return history.LoadSince(cfg.DataDir, since) }})
 	if err != nil {
 		logger.Error("Der Webserver lässt sich nicht aufbauen", "fehler", err)
 		return 1

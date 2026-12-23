@@ -102,19 +102,32 @@ func Append(dir string, res *scan.Result, now time.Time) (bad int, err error) {
 // Load liest den ganzen Verlauf. Beschädigte Zeilen werden übersprungen und
 // in bad gezählt.
 func Load(dir string) (entries []Entry, bad int, err error) {
+	entries, _, bad, err = LoadSince(dir, time.Time{})
+	return entries, bad, err
+}
+
+// LoadSince liest nur die Einträge ab since; ältere werden nicht erst
+// entschlüsselt, denn eine Zeile kann groß sein. total zählt alle gültigen
+// Zeilen, bad die beschädigten.
+func LoadSince(dir string, since time.Time) (entries []Entry, total, bad int, err error) {
 	lines, bad, err := read(dir)
 	if err != nil {
-		return nil, bad, err
+		return nil, 0, bad, err
 	}
+	total = len(lines)
 	for _, l := range lines {
+		if l.time.Before(since) {
+			continue
+		}
 		var e Entry
 		if err := json.Unmarshal(l.raw, &e); err != nil {
 			bad++
+			total--
 			continue
 		}
 		entries = append(entries, e)
 	}
-	return entries, bad, nil
+	return entries, total, bad, nil
 }
 
 func read(dir string) (lines []line, bad int, err error) {
