@@ -39,6 +39,19 @@ func TestStartbeschreibungFuerZimaOS(t *testing.T) {
 	if disks == 0 {
 		t.Fatal("keine Platte gefunden; passt der Test noch zur Datei?")
 	}
+	// Die Messwerte der Platten darf das Programm nur lesen.
+	vitals := 0
+	for _, m := range mounts {
+		if strings.Contains(m, "target: /vitalwerte\n") {
+			vitals++
+			if !strings.Contains(m, "read_only: true") {
+				t.Errorf("Messwerte ohne Schreibschutz: %s", m)
+			}
+		}
+	}
+	if vitals != 1 {
+		t.Errorf("Einbindung /vitalwerte: %d statt 1", vitals)
+	}
 	// Unter der Systemplatte hängen die anderen Platten noch einmal und die
 	// Ordner anderer Programme. ZimaOS schützt solche Untereinhängungen nicht
 	// vor Änderungen; ein leerer Ordner darüber verdeckt sie.

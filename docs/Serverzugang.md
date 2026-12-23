@@ -144,6 +144,8 @@ Erkundung am 16.11.2026 mit `erkunden.sh` und einigen Nachfragen von Hand. Die R
 
 ## 7. Die Skripte
 
+Die Messwerte der Platten sammelt `scripts/server/vitalwerte/` (`docs/Container.md`, Abschnitt 13); `einrichten.sh` führt Markus selbst mit `sudo` aus.
+
 Alle liegen in `scripts/server/`, laufen auf dem Server und werden vom Mac aus über SSH gestartet. Sie brauchen nur die Standard-Shell `sh`.
 
 | Skript | Was es tut | Ändert etwas? |

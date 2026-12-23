@@ -30,6 +30,7 @@ import (
 	"github.com/drdanone/speichervisualisierung/internal/scan"
 	"github.com/drdanone/speichervisualisierung/internal/scheduler"
 	"github.com/drdanone/speichervisualisierung/internal/store"
+	"github.com/drdanone/speichervisualisierung/internal/vitals"
 	"github.com/drdanone/speichervisualisierung/internal/web"
 )
 
@@ -156,8 +157,10 @@ func serve(getenv func(string) string, logOut io.Writer) int {
 		return next
 	}
 
+	reader := vitals.Reader{Sys: "/sys", MountInfo: "/proc/self/mountinfo", Dir: cfg.VitalsDir}
 	handler, err := web.New(web.Options{Version: version, Problems: problems, Scanner: runner, Logger: logger, NextScan: nextScan,
 		Disks: cfg.Disks, Shares: cfg.Shares, ServerPaths: cfg.ServerPaths,
+		Vitals:  reader.Read,
 		History: func(since time.Time) ([]history.Entry, int, int, error) { return history.LoadSince(cfg.DataDir, since) }})
 	if err != nil {
 		logger.Error("Der Webserver lässt sich nicht aufbauen", "fehler", err)

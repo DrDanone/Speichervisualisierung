@@ -200,3 +200,26 @@ Für die Fehlersuche: Die App startet auch dann nicht, wenn es auf der Systempla
 Soll eine Platte dauerhaft weg, muss sie aus zwei Stellen heraus: aus der Startbeschreibung der App (`docker-compose.zimaos.yml`, Abschnitt `volumes`) und aus der Einstellung `PLATTEN` in der Einstellungsdatei auf dem Server. Claude hilft dabei.
 
 Wird eine Platte im laufenden Betrieb abgezogen und wieder angesteckt, sieht die App sie erst nach einem Neustart der App. Danach „Jetzt neu einlesen“ drücken.
+
+## 13. Messwerte der Platten (Temperatur, Lebensdauer)
+
+Die App darf die Platten nicht selbst fragen; dazu bräuchte sie Zugriff auf die Geräte. Stattdessen läuft auf dem Server ein kleines Skript als Administrator (Entscheidung von Markus am 23.12.2026):
+
+| Teil | Wo | Was |
+|---|---|---|
+| `scripts/server/vitalwerte/vitalwerte.sh` | auf dem Server unter `/etc/speicher-vitalwerte/`, nur vom Administrator änderbar | fragt jede Platte mit `smartctl` (nur lesend, ruhende Platten werden nicht geweckt) und schreibt je Platte `<gerät>.json` nach `/var/lib/speicher-vitalwerte`, ohne Seriennummer |
+| systemd-Dienst und Zeitgeber `speicher-vitalwerte` | `/etc/systemd/system/` | alle fünf Minuten; ohne Netz, nur die Rechte zum Fragen der Platten |
+| Einbindung `/vitalwerte` | beide Startbeschreibungen | derselbe Ordner für die App, schreibgeschützt |
+
+`/var` liegt bei ZimaOS im Arbeitsspeicher: Nach einem Neustart ist der Ordner leer, bis das Skript wieder gelaufen ist.
+
+**Einrichten** (einmal pro Server, für Testfassung und echten Betrieb gemeinsam): Claude kopiert den Ordner `scripts/server/vitalwerte/` in den Datenordner der Testfassung, Markus führt dort aus:
+
+```bash
+sudo sh /DATA/AppData/speichervisualisierung-test/vitalwerte/einrichten.sh
+```
+
+Direkt davor prüft Claude, dass die Dateien dort dem Stand aus dem Repo entsprechen (`sha256sum`), denn sie werden als Administrator ausgeführt. Mit `entfernen` am Ende nimmt derselbe Befehl alles wieder weg. Ändert sich `vitalwerte.sh`, muss Markus ihn noch einmal ausführen.
+
+Die Einstellung `VITALWERTE_ORDNER` (Standard `/vitalwerte`) muss normalerweise nicht gesetzt werden.
+

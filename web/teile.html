@@ -13,6 +13,13 @@
   {{with .Meter}}<p class="percent">{{.Text}}</p>{{end}}
   {{range .Notes}}<p class="note">{{.}}</p>
   {{end}}
+  {{if .HealthAlert}}<p class="alert health">{{.HealthAlert}}</p>{{end}}
+  {{if .Facts}}<dl class="facts">
+    {{range .Facts}}<div><dt>{{.Name}}</dt><dd>{{.Value}}</dd></div>
+    {{end}}
+  </dl>{{end}}
+  {{range .HealthNotes}}<p class="note">{{.}}</p>
+  {{end}}
 </article>{{end}}
 
 {{define "ring"}}<noscript><p class="hint">Die Ringgrafik braucht JavaScript.</p></noscript>

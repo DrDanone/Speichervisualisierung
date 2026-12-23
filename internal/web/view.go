@@ -54,6 +54,10 @@ type diskCard struct {
 	Full        bool // mindestens 90 % belegt
 	Alert       string
 	Notes       []string
+	// Vitaldaten, leer, wenn nichts bekannt ist.
+	Facts       []fact
+	HealthAlert string
+	HealthNotes []string
 }
 
 // meter ist ein Balken. Die Breiten stehen als SVG-Angaben in der Seite, weil

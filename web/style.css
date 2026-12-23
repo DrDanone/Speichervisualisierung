@@ -192,6 +192,31 @@ rect.kritisch {
   color: var(--muted);
 }
 
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  margin: 0.75rem 0 0;
+  font-size: 0.9rem;
+}
+
+.facts div {
+  display: flex;
+  gap: 0.35rem;
+}
+
+.facts dt {
+  color: var(--muted);
+}
+
+.facts dd {
+  margin: 0;
+}
+
+.alert.health {
+  margin: 0.75rem 0 0;
+}
+
 .alert {
   margin: 0 0 0.75rem;
   padding: 0.4rem 0.75rem;

@@ -44,6 +44,15 @@ services:
       - type: bind
         source: /DATA/AppData/speichervisualisierung-test/daten
         target: /daten
+      # Messwerte der Platten (Temperatur, Lebensdauer), die ein Skript auf dem
+      # Server ablegt (scripts/server/vitalwerte/). Nur zum Lesen. Ohne das
+      # Skript bleibt der Ordner leer.
+      - type: bind
+        source: /var/lib/speicher-vitalwerte
+        target: /vitalwerte
+        read_only: true
+        bind:
+          create_host_path: true
       # Nur Testdaten, nie die echten Festplatten (Entscheidung von Markus,
       # 18.12.2026): zwei kleine Ordner auf der Systemplatte, nur zum Lesen.
       # Angelegt werden sie einmal mit testplatten.sh.
