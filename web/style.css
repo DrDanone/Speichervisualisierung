@@ -496,3 +496,98 @@ a.button:hover {
 .toggle[hidden] {
   display: none;
 }
+
+/* Seite „Größte Dateien und Ordner“ */
+.tabs {
+  display: flex;
+  gap: 0.25rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.tabs a {
+  padding: 0.5rem 1rem;
+  text-decoration: none;
+  border-bottom: 3px solid transparent;
+}
+
+.tabs a[aria-current] {
+  border-bottom-color: var(--link);
+  font-weight: 600;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.5rem;
+  margin-top: 1rem;
+}
+
+.filters label {
+  display: grid;
+  gap: 0.2rem;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.filters select,
+.filters input {
+  font: inherit;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 0.4rem;
+  padding: 0.3rem 0.5rem;
+}
+
+.largest {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--surface);
+  font-size: 0.95rem;
+}
+
+.largest th,
+.largest td {
+  text-align: left;
+  vertical-align: top;
+  padding: 0.5rem 0.6rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.largest th:nth-child(n + 4),
+.largest td:nth-child(n + 4) {
+  white-space: nowrap;
+}
+
+.largest td .note {
+  margin: 0;
+}
+
+/* Auf dem Handy steht jeder Eintrag als Block mit beschrifteten Zeilen. */
+@media (max-width: 40rem) {
+  .largest,
+  .largest tbody,
+  .largest tr,
+  .largest td {
+    display: block;
+  }
+
+  .largest thead {
+    display: none;
+  }
+
+  .largest tr {
+    padding: 0.5rem 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .largest td {
+    border: 0;
+    padding: 0.1rem 0.6rem;
+  }
+
+  .largest td:not(:first-child)::before {
+    content: attr(data-label) ": ";
+    color: var(--muted);
+  }
+}

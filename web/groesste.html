@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Größte Dateien und Ordner – Speicher</title>
+    <link rel="icon" href="/logo.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/style.css">
+    {{if .Disks}}<script type="module" src="/list.js"></script>{{end}}
+  </head>
+  <body>
+    <main class="wide">
+      <p class="back"><a href="/">Zurück zur Übersicht</a></p>
+      <h1>Größte Dateien und Ordner</h1>
+      {{if .Disks}}
+      <noscript><p class="hint">Diese Liste braucht JavaScript.</p></noscript>
+      <section class="explorer" id="largest" aria-label="Liste" hidden>
+        <nav class="tabs" aria-label="Art der Liste">
+          <a href="?art=dateien" id="tab-dateien">Größte Dateien</a>
+          <a href="?art=ordner" id="tab-ordner">Größte Ordner</a>
+        </nav>
+        <div class="filters">
+          <label>Platte
+            <select id="disk">
+              <option value="alle">Alle Platten</option>
+              {{range .Disks}}<option value="{{.Name}}">{{.Label}}</option>
+              {{end}}
+            </select>
+          </label>
+          <label>Sortieren nach
+            <select id="order"></select>
+          </label>
+          <label>Name enthält …
+            <input type="search" id="filter" autocomplete="off">
+          </label>
+        </div>
+        <p class="hint" id="explain"></p>
+        <p class="stand" id="stand"></p>
+        <p class="notice" id="notice" role="status"></p>
+        <details class="help">
+          <summary>So geht „Im Finder öffnen“</summary>
+          <p>Der Finder fragt beim ersten Mal nach dem Server-Kennwort. Ist die Freigabe schon verbunden, öffnet sich der Ordner direkt. Gelöscht wird nur im Finder, nicht in dieser App.</p>
+        </details>
+        <table class="largest">
+          <thead><tr id="head"></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </section>
+      {{else}}<p>Noch keine Daten eingelesen.</p>{{end}}
+    </main>
+    <footer>Fassung {{.Version}}</footer>
+  </body>
+</html>
