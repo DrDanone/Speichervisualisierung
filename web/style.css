@@ -427,6 +427,60 @@ rect.grau {
   stroke-dasharray: 4 3;
 }
 
+/* Knöpfe zu einem Ordner */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.3rem;
+}
+
+.actions[hidden] {
+  display: none;
+}
+
+.actions.centered {
+  justify-content: center;
+}
+
+.actions .note {
+  margin: 0;
+}
+
+.list-column > .actions {
+  margin: 0;
+}
+
+button.small,
+a.button {
+  padding: 0.2rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 0.4rem;
+  background: var(--surface);
+  color: var(--link);
+  font-size: 0.85rem;
+  text-decoration: none;
+}
+
+button.small:hover,
+a.button:hover {
+  border-color: var(--link);
+  background: var(--surface);
+}
+
+.help {
+  margin: 0.5rem 0 0.75rem;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+/* Nur zum Kopieren gebraucht. */
+.offscreen {
+  position: fixed;
+  left: -100rem;
+}
+
 .explain {
   font-size: 0.9rem;
   text-align: center;

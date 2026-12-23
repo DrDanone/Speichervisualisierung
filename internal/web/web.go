@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/drdanone/speichervisualisierung/internal/config"
 	"github.com/drdanone/speichervisualisierung/internal/scan"
 	siteFiles "github.com/drdanone/speichervisualisierung/web"
 )
@@ -29,9 +30,13 @@ type Options struct {
 	Version  string   // laufende Fassung, zum Beispiel pr-12 oder v0.1.0
 	Problems []string // Probleme mit den Einstellungen, für die Startseite
 	Scanner  Scanner  // freiwillig; ohne ihn gibt es keine Daten und keinen Knopf
-	Logger   *slog.Logger
-	NextScan func() time.Time // freiwillig: nächstes Einlesen nach Zeitplan
-	Now      func() time.Time // Standard: time.Now
+	// Für „Im Finder öffnen“ und „Pfad kopieren“, alle freiwillig.
+	Disks       []config.Disk
+	Shares      map[string]string // Containerpfad -> smb://-Adresse
+	ServerPaths map[string]string // Containerpfad -> Ordner auf dem Server
+	Logger      *slog.Logger
+	NextScan    func() time.Time // freiwillig: nächstes Einlesen nach Zeitplan
+	Now         func() time.Time // Standard: time.Now
 }
 
 type server struct {

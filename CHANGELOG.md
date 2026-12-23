@@ -4,6 +4,10 @@ Hier steht pro Version, was neu ist, was behoben wurde und was sich geändert ha
 
 ## Noch nicht freigegeben
 
+### Neu
+
+- „Im Finder öffnen“: Jeder Ordner lässt sich aus der Liste oder über die Ringgrafik direkt im Finder auf dem Mac öffnen (bei Dateien der Ordner, in dem sie liegen). „Pfad kopieren“ legt als Ausweg den Pfad auf dem Server in die Zwischenablage. Voraussetzung sind die Einstellungen `FREIGABEN` und `SERVERPFADE`.
+
 ### Behoben
 
 - ZimaOS lehnte die Startbeschreibung für den echten Betrieb beim Installieren ab. Die korrigierte Datei schützt die Platten weiterhin vor Änderungen und zählt nichts doppelt. Das Programm selbst ist unverändert.

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  arcPath, describeEntry, explanation, freeNode, formatFiles, freeShownByDefault, formatPercent, formatSize, listColors, pageQuery, pageTitle, ringSegments,
+  arcPath, describeEntry, explanation, finderHref, folderTarget, freeNode, formatFiles, freeShownByDefault, formatPercent, formatSize, listColors, pageQuery, pageTitle, ringSegments,
 } from './ring-math.js';
 
 const dir = (n, s, c) => ({ n, s, f: 1, c });
@@ -114,4 +114,21 @@ test('Ordner bekommen nie die Farbe der Dateien direkt daneben', () => {
   const colors = ringSegments(tree, { base: 'farbe0' }).map((s) => s.color);
   assert.deepEqual(colors, ['farbe1', 'farbe2', 'farbe0 datei']);
   assert.deepEqual(listColors(tree.c, 'farbe0'), ['farbe1', 'farbe2', 'farbe0 datei']);
+});
+
+test('Knöpfe: Ordner meint sich selbst, Datei ihren Ordner, Rest nichts', () => {
+  const file = { n: 'f.mkv', s: 40, f: 1, file: true };
+  const tree = dir('A', 100, [dir('eins', 60), file]);
+  const [folder, leaf] = ringSegments(tree);
+  assert.equal(folderTarget(folder.node, folder.parent).folder.n, 'eins');
+  assert.equal(folderTarget(leaf.node, leaf.parent).folder, tree);
+  assert.equal(folderTarget(leaf.node, leaf.parent).label, 'Ordner von „f.mkv“');
+  assert.equal(folderTarget(freeNode(1), tree), null);
+  assert.equal(folderTarget({ n: '(weitere)', agg: true }, tree), null);
+});
+
+test('Nur smb-Adressen werden zum Link', () => {
+  assert.equal(finderHref({ finder: 'smb://server/A' }), 'smb://server/A');
+  assert.equal(finderHref({ finder: 'javascript:alert(1)' }), null);
+  assert.equal(finderHref({}), null);
 });

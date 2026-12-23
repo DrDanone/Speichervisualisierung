@@ -21,12 +21,14 @@ type Disk struct {
 // Config sind alle Einstellungen. Fehlerhafte Angaben führen nicht zum
 // Abbruch: Load liefert die brauchbaren Teile und die Fehler dazu.
 type Config struct {
-	Port     int
-	DataDir  string
-	Disks    []Disk
-	Shares   map[string]string // Containerpfad -> Finder-Adresse
-	ScanAt   string            // Uhrzeit "HH:MM"
-	Location *time.Location
+	Port    int
+	DataDir string
+	Disks   []Disk
+	Shares  map[string]string // Containerpfad -> Finder-Adresse
+	ScanAt  string            // Uhrzeit "HH:MM"
+	// ServerPaths: Containerpfad -> Ordner auf dem Server, für „Pfad kopieren“.
+	ServerPaths map[string]string
+	Location    *time.Location
 	// ScanPause bremst das Einlesen nach jedem Ordner. Nur für die
 	// Testfassung, damit man Fortschritt und Abbrechen ausprobieren kann.
 	ScanPause time.Duration
@@ -82,6 +84,12 @@ func Load(getenv func(string) string) (Config, error) {
 
 	shares, err := ParseShares(getenv("FREIGABEN"))
 	cfg.Shares = shares
+	if err != nil {
+		problems = append(problems, err)
+	}
+
+	serverPaths, err := ParseServerPaths(getenv("SERVERPFADE"))
+	cfg.ServerPaths = serverPaths
 	if err != nil {
 		problems = append(problems, err)
 	}
@@ -189,4 +197,26 @@ func ParseShares(value string) (map[string]string, error) {
 		}
 	}
 	return shares, errors.Join(problems...)
+}
+
+// ParseServerPaths zerlegt die Angabe SERVERPFADE der Form
+// "/pfad im container=/pfad auf dem server;…". Die Angabe ist freiwillig.
+func ParseServerPaths(value string) (map[string]string, error) {
+	paths := map[string]string{}
+	var problems []error
+	for _, entry := range strings.Split(value, ";") {
+		entry = strings.TrimSpace(entry)
+		if entry == "" {
+			continue
+		}
+		dir, target, found := strings.Cut(entry, "=")
+		dir = strings.TrimSpace(dir)
+		target = strings.TrimSpace(target)
+		if !found || !path.IsAbs(dir) || !path.IsAbs(target) {
+			problems = append(problems, fmt.Errorf("SERVERPFADE, Eintrag „%s“: Erwartet wird /pfad=/pfad auf dem Server, beide mit / beginnend", entry))
+			continue
+		}
+		paths[path.Clean(dir)] = path.Clean(target)
+	}
+	return paths, errors.Join(problems...)
 }
