@@ -5,14 +5,33 @@ export const MIN_DEGREES = 0.5; // kleinere Abschnitte werden nicht einzeln geze
 export const LEVELS = 3;
 export const COLOR_COUNT = 8; // Farbklassen farbe0 bis farbe7 in style.css
 
+export const FREE_NAME = 'Frei';
+
+export const isFolder = (node) => !node.file && !node.agg && !node.free;
+
+// Ordner tragen die kräftige Farbe, ihre Dateien und Zusammengefasstes einen
+// hellen Ton davon (Klasse „datei“). „(nicht zuordenbar)“ (mit Erklärung)
+// bleibt grau.
+function colorOf(node, own, inherited) {
+  if (isFolder(node)) return own;
+  return node.info ? 'grau' : `${inherited} datei`;
+}
+
+// freeNode ist der freie Platz als Eintrag von Ring und Liste.
+export function freeNode(bytes, info) {
+  return { n: FREE_NAME, s: bytes, f: 0, free: true, info };
+}
+
 // ringSegments verteilt den Teilbaum auf die Ringe. Winkel stehen in Grad ab
 // 12 Uhr im Uhrzeigersinn, ihre Breite ist proportional zur Größe. Zu kleine
-// Geschwister werden zu einem grauen Abschnitt zusammen gezeichnet, wenn sie
-// zusammen groß genug sind.
-export function ringSegments(tree) {
+// Geschwister werden zu einem Abschnitt zusammen gezeichnet, wenn sie
+// zusammen groß genug sind. base ist die Farbe der Platte, free der freie
+// Platz (nur innen gezeichnet, nach dem Belegten).
+export function ringSegments(tree, { base = 'grau', free = 0, freeInfo } = {}) {
   const segments = [];
-  if (!(tree.s > 0)) return segments;
-  const perByte = 360 / tree.s;
+  const total = tree.s + free;
+  if (!(total > 0)) return segments;
+  const perByte = 360 / total;
   let folders = 0;
 
   const walk = (node, start, level, parentColor, path) => {
@@ -20,11 +39,10 @@ export function ringSegments(tree) {
     const small = { count: 0, size: 0, files: 0 };
     for (const child of node.c ?? []) {
       const sweep = child.s * perByte;
-      const folder = !child.file && !child.agg;
-      let color = 'grau';
-      if (folder) {
-        color = level === 1 ? child.farbe ?? `farbe${folders++ % COLOR_COUNT}` : parentColor;
-      }
+      const folder = isFolder(child);
+      let own = parentColor;
+      if (folder && level === 1) own = child.farbe ?? `farbe${folders++ % COLOR_COUNT}`;
+      const color = colorOf(child, own, parentColor);
       if (sweep < MIN_DEGREES) {
         small.count++;
         small.size += child.s;
@@ -33,7 +51,7 @@ export function ringSegments(tree) {
       }
       const childPath = [...path, child.k ?? child.n];
       segments.push({ node: child, level, start: angle, end: angle + sweep, color, folder, path: childPath });
-      if (level < LEVELS) walk(child, angle, level + 1, color, childPath);
+      if (level < LEVELS) walk(child, angle, level + 1, own, childPath);
       angle += sweep;
     }
     const sweep = small.size * perByte;
@@ -41,18 +59,41 @@ export function ringSegments(tree) {
       const name = small.count === 1 ? '1 kleiner Eintrag' : `${formatCount(small.count)} kleine Einträge`;
       segments.push({
         node: { n: name, s: small.size, f: small.files, agg: true },
-        level, start: angle, end: angle + sweep, color: 'grau', folder: false, path: null,
+        level, start: angle, end: angle + sweep, color: `${parentColor} datei`, folder: false, path: null,
       });
     }
   };
-  walk(tree, 0, 1, 'grau', []);
+  walk(tree, 0, 1, base, []);
+  if (free * perByte >= MIN_DEGREES) {
+    segments.push({
+      node: freeNode(free, freeInfo), level: 1, start: tree.s * perByte, end: 360,
+      color: 'frei', folder: false, path: null,
+    });
+  }
   return segments;
 }
 
 // listColors gibt den Einträgen der Liste dieselben Farben wie dem inneren Ring.
-export function listColors(children) {
+export function listColors(children, base = 'grau') {
   let folders = 0;
-  return children.map((c) => (c.file || c.agg ? 'grau' : c.farbe ?? `farbe${folders++ % COLOR_COUNT}`));
+  return children.map((c) => {
+    if (c.free) return 'frei';
+    const own = isFolder(c) ? c.farbe ?? `farbe${folders++ % COLOR_COUNT}` : base;
+    return colorOf(c, own, base);
+  });
+}
+
+// explanation sagt neben dem Ring, was die Ringe und Farben bedeuten.
+export function explanation(tree, allDisks, showsFree) {
+  const rings = allDisks
+    ? 'Innen stehen die Platten, weiter außen ihre Ordner und was darin liegt.'
+    : 'Innen steht, was direkt hier liegt, weiter außen, was in diesen Ordnern steckt.';
+  const sentences = [rings, 'Kräftige Farbe: Ordner. Helle Farbe: Dateien.'];
+  if ((tree.c ?? []).some((c) => c.info || (c.c ?? []).some((d) => d.info))) {
+    sentences.push('Grau: belegt, aber nicht zuzuordnen.');
+  }
+  if (showsFree) sentences.push('Gestrichelt: freier Platz.');
+  return sentences.join(' ');
 }
 
 function point(radius, degrees) {
@@ -105,7 +146,7 @@ export function formatFiles(n) {
 // des Ordners in der Mitte.
 export function describeEntry(node, total) {
   const facts = [node.n, formatSize(node.s), formatPercent(node.s, total)];
-  if (node.f > 0 && (!node.file || node.agg)) facts.push(formatFiles(node.f));
+  if (node.f > 0 && !node.free && (!node.file || node.agg)) facts.push(formatFiles(node.f));
   return facts.join(' · ') + (node.info ? ` – ${node.info}` : '');
 }
 

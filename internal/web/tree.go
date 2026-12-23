@@ -52,15 +52,18 @@ type source struct {
 // (zum Beispiel Ordner ohne Leserecht). Teilt sie sich den Platz mit einem
 // anderen Eintrag, lässt er sich nicht zuordnen und entfällt bei beiden.
 func unassigned(res *scan.Result, d *scan.DiskResult) int64 {
-	if d.SharesSpaceWith != "" {
+	if sharesSpace(res, d) {
 		return 0
 	}
-	for _, other := range res.Disks {
-		if other.SharesSpaceWith == d.Name {
-			return 0
-		}
-	}
 	return max(d.Used-d.Tree.Size, 0)
+}
+
+// sharesSpace sagt, ob noch ein anderer Eintrag auf derselben Platte liegt.
+func sharesSpace(res *scan.Result, d *scan.DiskResult) bool {
+	if d.SharesSpaceWith != "" {
+		return true
+	}
+	return slices.ContainsFunc(res.Disks, func(other *scan.DiskResult) bool { return other.SharesSpaceWith == d.Name })
 }
 
 // diskSource ist die Wurzel einer Platte mit Daten.
@@ -73,6 +76,29 @@ func diskSource(res *scan.Result, d *scan.DiskResult) source {
 	}
 }
 
+// diskColorsInTree gibt jeder Platte mit Daten ihre Farbe von der Startseite.
+// Teilt sie sich den Platz mit einer früheren, bekommt sie eine noch freie,
+// sonst wären beide im Ring nicht zu trennen.
+func diskColorsInTree(res *scan.Result) map[string]string {
+	colors := diskColors(res)
+	free := len(scan.Summarize(res).Parts)
+	used := map[string]bool{}
+	out := map[string]string{}
+	for _, d := range res.Disks {
+		if !d.HasData() {
+			continue
+		}
+		color := colors[d.Name]
+		if color == "" || used[color] {
+			color = colorClass(free)
+			free++
+		}
+		used[color] = true
+		out[d.Name] = color
+	}
+	return out
+}
+
 // allSource ist die Wurzel „Alle Platten“. Einträge für denselben Ordner
 // (SameAs) haben keine eigenen Daten und zählen so nicht doppelt.
 func allSource(res *scan.Result) source {
@@ -80,24 +106,13 @@ func allSource(res *scan.Result) source {
 	if res == nil {
 		return root
 	}
-	// Jede Platte bekommt ihre Farbe von der Startseite. Teilt sie sich den
-	// Platz mit einer früheren, bekommt sie eine noch freie, sonst wären beide
-	// im Ring nicht zu trennen.
-	colors := diskColors(res)
-	free := len(scan.Summarize(res).Parts)
-	used := map[string]bool{}
+	colors := diskColorsInTree(res)
 	for _, d := range res.Disks {
 		if !d.HasData() {
 			continue
 		}
 		s := diskSource(res, d)
-		color := colors[d.Name]
-		if color == "" || used[color] {
-			color = colorClass(free)
-			free++
-		}
-		used[color] = true
-		s.out.Key, s.out.Color = d.Name, color
+		s.out.Key, s.out.Color = d.Name, colors[d.Name]
 		root.out.Size += s.out.Size
 		root.out.Files += s.out.Files
 		root.subs = append(root.subs, s)

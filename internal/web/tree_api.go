@@ -19,7 +19,15 @@ type treeJSON struct {
 	Names []string  `json:"namen"` // Namen von der Wurzel bis zum Ordner, für den Pfad oben
 	Notes []string  `json:"hinweise,omitempty"`
 	Tree  *treeNode `json:"baum"`
+	Color string    `json:"farbe"` // Farbe der Platte, für ihre Dateien
+	// Freier Platz; nur beim Blick auf eine ganze Platte oder alle Platten.
+	Free     *int64 `json:"frei,omitempty"`
+	FreeInfo string `json:"freiInfo,omitempty"`
 }
+
+// sharedFreeInfo erklärt den freien Platz einer Platte, von der nur einzelne
+// Ordner gezeigt werden: Belegtes daneben erscheint nicht.
+const sharedFreeInfo = "Frei auf der ganzen Platte. Sie wird von mehreren Einträgen genutzt; was außerhalb dieses Eintrags liegt, ist hier nicht gezeichnet."
 
 type treeError struct {
 	Message string `json:"fehler"`
@@ -76,10 +84,32 @@ func (s *server) handleTree(w http.ResponseWriter, r *http.Request) {
 		s.writeJSON(w, http.StatusNotFound, treeError{Message: "Diesen Ordner gibt es im gespeicherten Stand nicht.", Existing: &existing})
 		return
 	}
-	s.writeJSON(w, http.StatusOK, treeJSON{
+	out := treeJSON{
 		Disk: disk, Path: path, Names: names, Notes: notes,
 		Tree: buildTree(current, depth, maxEntries),
-	})
+	}
+	// Bei „Alle Platten“ ist der erste Pfadteil die Platte.
+	name, inDisk := disk, parts
+	if disk == allDisks {
+		name, inDisk = "", nil
+		if len(parts) > 0 {
+			name, inDisk = parts[0], parts[1:]
+		}
+	}
+	switch d := res.Disk(name); {
+	case d == nil:
+		sum := scan.Summarize(res)
+		out.Free = &sum.Free // jede Platte zählt darin nur einmal
+	default:
+		out.Color = diskColorsInTree(res)[d.Name]
+		if len(inDisk) == 0 {
+			out.Free = &d.Free
+			if sharesSpace(res, d) {
+				out.FreeInfo = sharedFreeInfo
+			}
+		}
+	}
+	s.writeJSON(w, http.StatusOK, out)
 }
 
 // staleNotes nennt bei „Alle Platten“ die Platten, deren Zahlen alt sind.

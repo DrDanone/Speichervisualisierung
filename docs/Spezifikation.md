@@ -65,6 +65,8 @@ Befunde der Erkundung, die für das Programm wichtig sind:
 | E7 | Board | Keine zusätzliche Automatik für das Verschieben von Hand. Claude setzt die Status-Labels, die Karten wandern dann von selbst |
 | E8 | Mehrere Festplatten | Die Startseite zeigt die Summe aller Platten und je Platte einen Balken. Ein Klick auf eine Platte öffnet ihre eigene Ringgrafik. Welche Platten es gibt, liest das Programm aus den bereitgestellten Ordnern; die Zuordnung steht in den Einstellungen auf dem Server. Es gibt keinen RAID-, ZFS- oder mergerfs-Verbund; jede Platte ist einzeln eingebunden und zählt für sich. Ein Eintrag der Tabelle ist eine Platte (ein Einhängepunkt auf einem eigenen Dateisystem) |
 
+**Darstellung der Ringgrafik** (nach Markus' Test am 23.12.2026): Ordner in kräftigen Farben, Dateien in einem hellen Ton derselben Farbe. Beim Blick auf eine ganze Platte oder alle Platten erscheint der freie Platz als eigenes, abgesetztes Stück im Ring; jede Platte zählt dabei einmal. Er lässt sich ausblenden. Neben dem Ring steht kurz, was innen und außen zu sehen ist.
+
 ## 4. Grenzen
 
 - **Nicht lesbare Ordner** (Benutzer von Markus, Nummer 999): Auf den Wurzeln der Zusatzplatten und ihren Ordnern der ersten Ebene gibt es keine (tiefer nicht geprüft; das Programm muss nicht lesbare Ordner trotzdem überspringen und melden); nur die Datei `.zimaos_storage.json` (Besitzer root, Rechte 600) ist nicht lesbar und wird nicht gebraucht. Auf der Systemplatte gehören `.bluetooth`, `.crash`, `.docker` und `lost+found` root und sind nicht lesbar; sie zählen nicht mit. Dadurch ist die Summe der Systemplatte etwas kleiner als das, was ZimaOS als belegt anzeigt. Rechte werden nicht geändert.

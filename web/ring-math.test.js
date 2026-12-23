@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  arcPath, describeEntry, formatFiles, formatPercent, formatSize, listColors, pageQuery, pageTitle, ringSegments,
+  arcPath, describeEntry, explanation, freeNode, formatFiles, formatPercent, formatSize, listColors, pageQuery, pageTitle, ringSegments,
 } from './ring-math.js';
 
 const dir = (n, s, c) => ({ n, s, f: 1, c });
@@ -12,16 +12,17 @@ test('Winkel sind proportional zur Größe, Unterordner liegen in ihrem Ordner',
   assert.deepEqual(got, [['gross', 1, 0, 270], ['innen', 2, 0, 90], ['klein', 1, 270, 360]]);
 });
 
-test('Farben: Ordner der ersten Ebene je eine, Unterordner dieselbe, Dateien grau', () => {
+test('Farben: Ordner der ersten Ebene je eine, Unterordner dieselbe, Dateien ein heller Ton davon', () => {
   const tree = dir('A', 100, [
     dir('eins', 40, [dir('innen', 20), { n: 'f', s: 20, f: 1, file: true }]),
     dir('zwei', 40),
     { n: '(weitere)', s: 20, f: 2, agg: true },
   ]);
   const got = Object.fromEntries(ringSegments(tree).map((s) => [s.node.n, s.color]));
-  assert.deepEqual(got, { eins: 'farbe0', innen: 'farbe0', f: 'grau', zwei: 'farbe1', '(weitere)': 'grau' });
-  assert.deepEqual(listColors(tree.c), ['farbe0', 'farbe1', 'grau']);
+  assert.deepEqual(got, { eins: 'farbe0', innen: 'farbe0', f: 'farbe0 datei', zwei: 'farbe1', '(weitere)': 'grau datei' });
+  assert.deepEqual(listColors(tree.c, 'farbe2'), ['farbe0', 'farbe1', 'farbe2 datei']);
   assert.deepEqual(listColors([{ n: 'P', farbe: 'farbe3' }]), ['farbe3']);
+  assert.deepEqual(listColors([{ n: 'Rest', agg: true, info: 'x' }, freeNode(1)], 'farbe2'), ['grau', 'frei']);
 });
 
 test('Pfade folgen den Schlüsseln der Platten', () => {
@@ -79,4 +80,22 @@ test('Beim Zeigen: Anzahl auch bei „(kleinere Dateien)“, nicht bei einer ein
 test('Seitentitel nennt den offenen Ordner', () => {
   assert.equal(pageTitle(['HDD 1']), 'HDD 1 – Speicher');
   assert.equal(pageTitle(['HDD 1', 'Filme', '2024']), '2024 – HDD 1 – Speicher');
+});
+
+test('Freier Platz ist ein eigener Abschnitt innen, die Anteile beziehen sich auf alles', () => {
+  const tree = dir('A', 25, [dir('x', 25, [dir('y', 25)])]);
+  const segments = ringSegments(tree, { base: 'farbe1', free: 75, freeInfo: 'Warum.' });
+  assert.deepEqual(segments.map((s) => [s.node.n, s.level, s.start, s.end, s.color]), [
+    ['x', 1, 0, 90, 'farbe0'], ['y', 2, 0, 90, 'farbe0'], ['Frei', 1, 90, 360, 'frei'],
+  ]);
+  assert.equal(describeEntry(segments[2].node, 100), 'Frei · 75 Bytes · 75,0 % – Warum.');
+  // Eine leere, aber freie Platte zeigt nur den freien Platz.
+  assert.equal(ringSegments(dir('leer', 0), { free: 5 }).length, 1);
+});
+
+test('Erklärung neben dem Ring', () => {
+  assert.match(explanation(dir('A', 1, []), true, true), /Innen stehen die Platten.*Gestrichelt: freier Platz/);
+  const plain = explanation(dir('A', 1, []), false, false);
+  assert.doesNotMatch(plain, /Gestrichelt|Grau/);
+  assert.match(explanation(dir('A', 1, [{ n: 'P', s: 1, c: [{ n: 'Rest', s: 1, info: 'x' }] }]), true, false), /Grau/);
 });

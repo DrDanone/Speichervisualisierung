@@ -305,9 +305,18 @@ main.wide {
 .ring .farbe7 { --segment: #b5655a; }
 .ring .grau { --segment: var(--gray); }
 
+/* Freier Platz: nur umrandet, damit er sich von allem Belegten abhebt. */
+.ring path.frei {
+  fill: var(--surface);
+  stroke: var(--muted);
+  stroke-dasharray: 4 3;
+}
+
 /* Nach außen heller. */
 .ring .ebene2 { fill: color-mix(in srgb, var(--segment), #fff 25%); }
 .ring .ebene3 { fill: color-mix(in srgb, var(--segment), #fff 45%); }
+/* Dateien: ein deutlich hellerer Ton, egal in welchem Ring. */
+.ring path.datei { fill: color-mix(in srgb, var(--segment), #fff 65%); }
 .ring .grau.ebene2,
 .ring .grau.ebene3 { fill: var(--gray); }
 
@@ -336,7 +345,7 @@ main.wide {
 .center text {
   fill: var(--text);
   text-anchor: middle;
-  font-size: 15px;
+  font-size: 13.5px;
 }
 
 .center .center-name {
@@ -401,4 +410,30 @@ main.wide {
 
 rect.grau {
   fill: var(--gray);
+}
+
+.entry-bar rect.datei {
+  opacity: 0.55;
+}
+
+.entry-bar rect.frei {
+  fill: var(--surface);
+  stroke: var(--muted);
+  stroke-dasharray: 4 3;
+}
+
+.explain {
+  font-size: 0.9rem;
+  text-align: center;
+}
+
+.toggle {
+  display: block;
+  font-size: 0.9rem;
+  text-align: center;
+  color: var(--muted);
+}
+
+.toggle[hidden] {
+  display: none;
 }

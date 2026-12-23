@@ -1,7 +1,8 @@
 // Ringgrafik und Liste einer Platte oder aller Platten. Die Daten kommen von
 // /api/baum. Namen werden nur als Text eingesetzt (textContent), nie als HTML.
 import {
-  arcPath, describeEntry, formatPercent, formatSize, listColors, pageQuery, pageTitle, ringSegments,
+  arcPath, describeEntry, explanation, formatPercent, formatSize, freeNode, isFolder, listColors,
+  pageQuery, pageTitle, ringSegments,
 } from './ring-math.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
@@ -15,6 +16,8 @@ const notice = document.getElementById('notice');
 const ring = document.getElementById('ring');
 const detail = document.getElementById('detail');
 const entries = document.getElementById('entries');
+const explain = document.getElementById('explain');
+const freeToggle = document.getElementById('show-free');
 
 let view = null; // die angezeigte Antwort
 let request = 0; // nur die Antwort auf die neueste Anfrage zählt
@@ -83,8 +86,7 @@ async function load(path, hint = '') {
     detail.textContent = '';
     explorer.hidden = false;
     drawCrumbs();
-    drawRing();
-    drawList();
+    draw();
     document.title = pageTitle(view.namen);
     if (hadFocus) crumbs.querySelector('[aria-current]').focus({ preventScroll: true });
   } catch {
@@ -114,12 +116,17 @@ function drawCrumbs() {
   }));
 }
 
-const describe = (node) => describeEntry(node, view.baum.s);
+// Der freie Platz, falls er gerade gezeigt wird; die Anteile beziehen sich
+// dann auf Belegtes und Freies zusammen, wie der Ring.
+const shownFree = () => (freeToggle.checked ? view.frei ?? 0 : 0);
+const whole = () => view.baum.s + shownFree();
+const describe = (node) => describeEntry(node, whole());
 
 function drawRing() {
   const tree = view.baum;
   const root = shape('g', { class: 'turn' });
-  for (const segment of ringSegments(tree)) {
+  const options = { base: view.farbe || 'grau', free: shownFree(), freeInfo: view.freiInfo };
+  for (const segment of ringSegments(tree, options)) {
     const inner = CENTER + (segment.level - 1) * RING;
     const path = shape('path', {
       d: arcPath(inner, inner + RING, segment.start, segment.end),
@@ -156,36 +163,54 @@ function drawRing() {
     });
   }
   const name = tree.n.length > 16 ? `${tree.n.slice(0, 15)}…` : tree.n;
+  // Der freie Platz steht in der Mitte auch dann, wenn er im Ring
+  // ausgeblendet ist.
+  const hasFree = view.frei !== undefined;
   center.append(
     shape('circle', { r: CENTER - 4 }),
     shape('title', {}, canGoUp ? `${tree.n} – eine Ebene zurück` : tree.n),
-    shape('text', { y: -6, class: 'center-name' }, name),
-    shape('text', { y: 16 }, formatSize(tree.s)),
+    shape('text', { y: hasFree ? -16 : -6, class: 'center-name' }, name),
+    shape('text', { y: hasFree ? 6 : 16 }, hasFree ? `${formatSize(tree.s)} belegt` : formatSize(tree.s)),
   );
+  if (hasFree) center.append(shape('text', { y: 26 }, `${formatSize(view.frei)} frei`));
   ring.replaceChildren(root, center);
 }
 
 function drawList() {
-  const children = view.baum.c ?? [];
+  const children = [...(view.baum.c ?? [])];
+  if (shownFree() > 0) children.push(freeNode(view.frei, view.freiInfo));
   if (children.length === 0) {
     entries.replaceChildren(element('li', { class: 'empty' }, 'Dieser Ordner ist leer.'));
     return;
   }
-  const colors = listColors(children);
+  const colors = listColors(children, view.farbe || 'grau');
   entries.replaceChildren(...children.map((node, i) => {
     const item = element('li');
     const head = element('div', { class: 'entry-head' });
-    const folder = !node.file && !node.agg;
+    const folder = isFolder(node);
     head.append(folder ? link(join(view.pfad, [node.k ?? node.n]), node.n) : element('span', {}, node.n));
-    head.append(element('span', { class: 'entry-size' }, `${formatSize(node.s)} · ${formatPercent(node.s, view.baum.s)}`));
+    head.append(element('span', { class: 'entry-size' }, `${formatSize(node.s)} · ${formatPercent(node.s, whole())}`));
     const bar = shape('svg', { class: 'entry-bar', 'aria-hidden': 'true', focusable: 'false' });
-    const share = view.baum.s > 0 ? (node.s / view.baum.s) * 100 : 0;
+    const share = whole() > 0 ? (node.s / whole()) * 100 : 0;
     bar.append(shape('rect', { class: colors[i], x: 0, y: 0, width: `${share.toFixed(3)}%`, height: '100%' }));
     item.append(head, bar);
     if (node.info) item.append(element('p', { class: 'note' }, node.info));
     return item;
   }));
 }
+
+function draw() {
+  freeToggle.closest('label').hidden = view.frei === undefined;
+  explain.textContent = explanation(view.baum, view.platte === 'alle' && view.pfad === '', shownFree() > 0);
+  drawRing();
+  drawList();
+}
+
+freeToggle.addEventListener('change', () => {
+  selected = null;
+  detail.textContent = '';
+  draw();
+});
 
 window.addEventListener('popstate', () => load(currentPath()));
 load(currentPath());

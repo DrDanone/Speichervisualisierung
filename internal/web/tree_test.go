@@ -362,3 +362,37 @@ func TestRestZaehltBeiDerGrenzeMit(t *testing.T) {
 		t.Errorf("%d Einträge statt %d", n, maxEntries)
 	}
 }
+
+// Der freie Platz gehört nur zur Ansicht einer ganzen Platte oder aller
+// Platten, und jede Platte zählt darin einmal.
+func TestBaumFreierPlatz(t *testing.T) {
+	a := treeDisk("a", 1000, folder("A", 600, folder("x", 500))) // 9000 frei
+	b := treeDisk("b", 4000, folder("B", 100))                   // 6000 frei
+	c := treeDisk("c", 4000, folder("C", 100))
+	c.SharesSpaceWith = "b"
+	for target, want := range map[string]int64{
+		"/api/baum?platte=a":               9000,
+		"/api/baum?platte=c":               6000,
+		"/api/baum?platte=alle":            15000,
+		"/api/baum?platte=alle&pfad=a":     9000,
+		"/api/baum?platte=a&pfad=x":        -1,
+		"/api/baum?platte=alle&pfad=a%2Fx": -1,
+	} {
+		_, got, _ := tree(t, target, a, b, c)
+		switch {
+		case want < 0 && got.Free != nil:
+			t.Errorf("%s: freier Platz in einem Unterordner", target)
+		case want >= 0 && (got.Free == nil || *got.Free != want):
+			t.Errorf("%s: frei %v statt %d", target, got.Free, want)
+		}
+		if target != "/api/baum?platte=alle" && got.Color == "" {
+			t.Errorf("%s: ohne Plattenfarbe", target)
+		}
+	}
+	for name, shared := range map[string]bool{"a": false, "b": true, "c": true} {
+		_, got, _ := tree(t, "/api/baum?platte="+name, a, b, c)
+		if (got.FreeInfo != "") != shared {
+			t.Errorf("%s: Erklärung %q", name, got.FreeInfo)
+		}
+	}
+}
