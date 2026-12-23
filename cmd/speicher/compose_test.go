@@ -39,9 +39,13 @@ func TestStartbeschreibungFuerZimaOS(t *testing.T) {
 	if disks == 0 {
 		t.Fatal("keine Platte gefunden; passt der Test noch zur Datei?")
 	}
-	// Unter der Systemplatte hängen die anderen Platten noch einmal; ein
-	// leerer Ordner darüber verdeckt sie.
-	if !regexp.MustCompile(`- type: tmpfs\n +target: /platten/zimaos-hd/\.media\n +read_only: true`).MatchString(text) {
-		t.Error("/platten/zimaos-hd/.media ist nicht verdeckt")
+	// Unter der Systemplatte hängen die anderen Platten noch einmal und die
+	// Ordner anderer Programme. ZimaOS schützt solche Untereinhängungen nicht
+	// vor Änderungen; ein leerer Ordner darüber verdeckt sie.
+	for _, dir := range []string{".media", ".docker"} {
+		cover := `- type: tmpfs\n +target: /platten/zimaos-hd/` + regexp.QuoteMeta(dir) + `\n +read_only: true`
+		if !regexp.MustCompile(cover).MatchString(text) {
+			t.Errorf("/platten/zimaos-hd/%s ist nicht verdeckt", dir)
+		}
 	}
 }
