@@ -14,13 +14,16 @@ services:
     container_name: speichervisualisierung
     # Startet nach einem Neustart des Servers von selbst wieder.
     restart: unless-stopped
-    # Ohne Administratorrechte: als der Benutzer, dem der Datenordner gehört,
-    # ohne Sonderrechte und ohne die Möglichkeit, sich welche zu verschaffen.
+    # Ohne Administratorrechte: als der Benutzer, dem der Datenordner gehört.
     user: "999:1000"
     cap_drop:
       - ALL
-    security_opt:
-      - no-new-privileges:true
+    # Das einzige zusätzliche Recht: alle Ordner lesen, auch gesperrte.
+    # Schreiben erlaubt es nirgends. „no-new-privileges“ darf hier nicht
+    # stehen, sonst bliebe das Recht wirkungslos; das Programm setzt diese
+    # Sperre nach dem Start selbst (internal/rights).
+    cap_add:
+      - DAC_READ_SEARCH
     ports:
       # published: Port auf dem Server, target: Port im Container (immer 8080)
       - target: 8080

@@ -26,6 +26,9 @@ ARG FASSUNG=lokal
 RUN CGO_ENABLED=0 go build -trimpath \
       -ldflags "-s -w -X main.version=${FASSUNG}" \
       -o /speicher ./cmd/speicher
+# Die Programmdatei darf gesperrte Ordner lesen (nicht schreiben). Wirksam ist
+# das nur, wenn die Startbeschreibung es mit cap_add erlaubt.
+RUN go run ./cmd/dateirecht /speicher
 
 # Stufe 2: Laufzeit. Busybox statt distroless oder scratch, weil der
 # Start-Test (scripts/container/pruefen.sh) im Container `id` und `sh`

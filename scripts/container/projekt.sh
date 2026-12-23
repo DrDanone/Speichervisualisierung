@@ -28,10 +28,45 @@ zusatz_pruefen() {
   fi
   echo "   Die Platte /platten/test ist schreibgeschützt."
 
+  # Das Programm darf zusätzlich alles lesen, sonst nichts: genau das Recht
+  # „DAC_READ_SEARCH“ (Wert 4), dazu seine eigene Sperre (ein zweiter Filter
+  # neben dem von Docker) und das Verbot neuer Rechte.
+  stand=$(docker exec "$container" cat /proc/1/status)
+  for zeile in "CapEff:.0000000000000004" "CapPrm:.0000000000000004" "NoNewPrivs:.1" "Seccomp_filters:.2"; do
+    if ! printf '%s\n' "$stand" | grep -qx "$zeile"; then
+      fehlschlag "Die Rechte des Programms stimmen nicht: erwartet $zeile. Ist: $(printf '%s\n' "$stand" | grep -E '^(Cap|NoNewPrivs|Seccomp)' | tr '\n' ' ')"
+    fi
+  done
+  # Eine Datei mit Sonderrechten im Bild wäre ein Weg, an mehr zu kommen.
+  # Gesucht wird als Administrator in einem Hilfs-Container, damit kein Ordner
+  # ausgelassen wird.
+  if [ -n "$(docker run --rm --user 0 --entrypoint find "$bild" / -xdev -type f \( -perm -4000 -o -perm -2000 \))" ]; then
+    fehlschlag "Im Bild liegen Programme mit Sonderrechten (setuid/setgid)."
+  fi
+  echo "   Zusätzliches Recht: nur alles lesen."
+
+  # Ein Ordner des Administrators, den sonst niemand öffnen darf, muss
+  # mitgezählt werden. Er entsteht über einen Hilfs-Container, weil die Platte
+  # im geprüften Container nur lesbar ist.
+  if ! docker run --rm --user 0 -v speichervisualisierung-test_testplatte:/p --entrypoint sh "$bild" \
+    -c 'mkdir -m 700 /p/gesperrt && echo probe > /p/gesperrt/datei'; then
+    fehlschlag "Der gesperrte Testordner lässt sich nicht anlegen."
+  fi
+
   # Der Grundstand der Testfassung startet im Container ein Einlesen; hier
   # läuft genau dasselbe Skript.
   if [ -f scripts/server/testfassung/grundstand.sh ] &&
     ! sh scripts/server/testfassung/grundstand.sh "$container"; then
     fehlschlag "grundstand.sh kann das Einlesen nicht starten."
   fi
+
+  versuche=0
+  until docker exec "$container" wget -q -O /dev/null "http://127.0.0.1:8080/api/baum?platte=test&pfad=gesperrt" 2>/dev/null; do
+    versuche=$((versuche + 1))
+    if [ "$versuche" -gt 30 ]; then
+      fehlschlag "Der gesperrte Ordner wird nicht mitgezählt."
+    fi
+    sleep 1
+  done
+  echo "   Der gesperrte Ordner wird mitgezählt."
 }
