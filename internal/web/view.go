@@ -20,68 +20,194 @@ type indexData struct {
 	Stand     string // Zeitpunkt des angezeigten Stands, leer ohne Daten
 	NextScan  string // nächstes Einlesen nach Zeitplan
 	LastError string
-	Disks     []diskRow
+	Total     *totalData // nil ohne Daten
+	Disks     []diskCard
 }
 
-// diskRow ist eine Zeile der Plattenliste auf der Startseite.
-type diskRow struct {
-	Label                    string
-	Used, Free, Total, Stand string
-	Notes                    []string
+// diskData sind die Angaben für die Seite einer Platte.
+type diskData struct {
+	Version string
+	Disk    diskCard
+	Missing bool // die Adresse nennt keine bekannte Platte
 }
 
-const missing = "–"
+// totalData ist der Balken über alle Platten.
+type totalData struct {
+	Text  string // „12,3 TB von 18,0 TB belegt · 5,7 TB frei (32 %)“
+	Meter meter
+}
 
-// diskRows bereitet den Stand für die Startseite auf.
-func diskRows(res *scan.Result) []diskRow {
+// diskCard ist die Karte einer Platte.
+type diskCard struct {
+	Name, Label string
+	Link        string
+	Color       string // Farbklasse ihres Abschnitts im Gesamtbalken, leer ohne Abschnitt
+	Numbers     string // „1,2 TB von 4,0 TB belegt · 2,8 TB frei“, leer ohne Daten
+	Meter       *meter
+	Full        bool // mindestens 90 % belegt
+	Alert       string
+	Notes       []string
+}
+
+// meter ist ein Balken. Die Breiten stehen als SVG-Angaben in der Seite, weil
+// die Content-Security-Policy eingebettete Gestaltung verbietet.
+type meter struct {
+	Label    string // für Vorleseprogramme
+	Percent  int    // belegt
+	Text     string
+	Segments []segment
+}
+
+type segment struct {
+	X, Width string // in Prozent des Balkens
+	Class    string
+	Title    string // Name und Menge, als Legende und Erklärung
+}
+
+const (
+	warnPercent = 90
+	critPercent = 95
+	colorCount  = 8 // Farbklassen farbe0 bis farbe7 in style.css
+)
+
+// restartHint: Docker reicht eine wieder angesteckte Platte nicht in den
+// laufenden Container durch.
+const restartHint = "Ist die Platte wieder angeschlossen? Dann die App in ZimaOS neu starten und neu einlesen."
+
+func percentOf(part, whole int64) float64 {
+	if whole <= 0 {
+		return 0
+	}
+	return float64(part) / float64(whole) * 100
+}
+
+func svgPercent(v float64) string {
+	return strconv.FormatFloat(v, 'f', 3, 64) + "%"
+}
+
+func colorClass(i int) string {
+	return "farbe" + strconv.Itoa(i%colorCount)
+}
+
+func labelOf(res *scan.Result, name string) string {
+	if d := res.Disk(name); d != nil {
+		return d.Label
+	}
+	return name
+}
+
+// totalView bereitet den Gesamtbalken auf.
+func totalView(res *scan.Result) *totalData {
+	sum := scan.Summarize(res)
+	if sum.Total <= 0 {
+		return nil
+	}
+	percent := int(percentOf(sum.Used, sum.Total))
+	total := &totalData{
+		Text: fmt.Sprintf("%s von %s belegt · %s frei (%.0f %%)", formatSize(sum.Used), formatSize(sum.Total),
+			formatSize(sum.Free), percentOf(sum.Free, sum.Total)),
+		Meter: meter{Label: "Belegung aller Platten zusammen", Percent: percent, Text: fmt.Sprintf("%d %% belegt", percent)},
+	}
+	x := 0.0
+	for i, part := range sum.Parts {
+		names := make([]string, len(part.Names))
+		for j, name := range part.Names {
+			names[j] = labelOf(res, name)
+		}
+		width := percentOf(part.Used, sum.Total)
+		total.Meter.Segments = append(total.Meter.Segments, segment{
+			X: svgPercent(x), Width: svgPercent(width), Class: colorClass(i),
+			Title: strings.Join(names, " und ") + ": " + formatSize(part.Used) + " belegt",
+		})
+		x += width
+	}
+	return total
+}
+
+// diskCards bereitet die Karten der Platten auf.
+func diskCards(res *scan.Result) []diskCard {
 	if res == nil {
 		return nil
 	}
-	labels := map[string]string{}
-	for _, d := range res.Disks {
-		labels[d.Name] = d.Label
+	colors := map[string]string{}
+	for i, part := range scan.Summarize(res).Parts {
+		for _, name := range part.Names {
+			colors[name] = colorClass(i)
+		}
 	}
-	label := func(name string) string {
-		if l, ok := labels[name]; ok {
-			return l
-		}
-		return name
-	}
-
-	rows := make([]diskRow, 0, len(res.Disks))
+	cards := make([]diskCard, 0, len(res.Disks))
 	for _, d := range res.Disks {
-		row := diskRow{Label: d.Label, Used: missing, Free: missing, Total: missing, Stand: formatTime(d.Finished)}
-		if d.SameAs != "" {
-			row.Notes = append(row.Notes, "liegt auf derselben Platte wie "+label(d.SameAs))
-			rows = append(rows, row)
-			continue
+		card := diskCard{Name: d.Name, Label: d.Label, Link: "/platte/" + d.Name, Color: colors[d.Name]}
+		switch {
+		case d.SameAs != "":
+			card.Notes = append(card.Notes, "liegt auf derselben Platte wie "+labelOf(res, d.SameAs))
+		case d.HasData():
+			fillCard(&card, res, d)
 		}
-		if d.HasData() {
-			row.Used, row.Free, row.Total = formatSize(d.Used), formatSize(d.Free), formatSize(d.Total)
-		}
-		if d.Error != "" {
-			note := d.Error
+		if d.Unreachable() {
+			card.Alert = "Platte war beim letzten Einlesen nicht erreichbar"
 			if d.HasData() {
-				note = fmt.Sprintf("Stand vom %s; letztes Einlesen gescheitert: %s", formatTime(d.Finished), d.Error)
+				card.Notes = append(card.Notes, "Die Zahlen zeigen den Stand vom "+formatTime(d.Finished)+".")
 			}
-			row.Notes = append(row.Notes, note)
+			// Der allgemeine Satz steht schon oben; nur Genaueres ergänzen.
+			if d.Error != scan.ErrorUnreachable {
+				card.Notes = append(card.Notes, d.Error)
+			}
+			card.Notes = append(card.Notes, restartHint)
+		} else if d.Error != "" {
+			card.Alert = d.Error
+			if d.HasData() {
+				card.Alert = fmt.Sprintf("Stand vom %s; letztes Einlesen gescheitert: %s", formatTime(d.Finished), d.Error)
+			}
+			// Eine abgezogene Platte kann auch als Lesefehler erscheinen.
+			if d.Error == scan.ErrorReadErrors {
+				card.Notes = append(card.Notes, restartHint)
+			}
 		}
-		if d.HasData() && d.SharesSpaceWith != "" {
-			row.Notes = append(row.Notes, "teilt sich den Platz mit "+label(d.SharesSpaceWith))
-		}
-		if d.HasData() && d.Unreadable > 0 {
-			row.Notes = append(row.Notes, fmt.Sprintf("%d Ordner oder Dateien nicht lesbar, nicht mitgezählt", d.Unreadable))
-		}
-		if d.HasData() && d.Error == "" && d.ReadErrors > 0 {
-			row.Notes = append(row.Notes, fmt.Sprintf("%d Lesefehler beim Einlesen; die Platte sollte geprüft werden", d.ReadErrors))
-		}
-		if d.HasData() && d.SkippedCount > 0 {
-			row.Notes = append(row.Notes, fmt.Sprintf("%d Ordner übersprungen (auf einer anderen Platte oder doppelt eingebunden)", d.SkippedCount))
-		}
-		rows = append(rows, row)
+		cards = append(cards, card)
 	}
-	return rows
+	return cards
 }
+
+// fillCard trägt Zahlen, Balken und Hinweise einer gelesenen Platte ein.
+func fillCard(card *diskCard, res *scan.Result, d *scan.DiskResult) {
+	card.Numbers = fmt.Sprintf("%s von %s belegt · %s frei", formatSize(d.Used), formatSize(d.Total), formatSize(d.Free))
+	// Füllstand wie df: ohne den Platz, den das System für den Administrator
+	// zurückhält. Abgerundet, damit die Zahl zur Warnstufe passt.
+	percent := int(percentOf(d.Used, d.Used+d.Free))
+	level, text := "normal", fmt.Sprintf("%d %% belegt", percent)
+	switch {
+	case percent >= critPercent:
+		level = "kritisch"
+	case percent >= warnPercent:
+		level = "warnung"
+	}
+	if percent >= warnPercent {
+		card.Full = true
+		text += ", fast voll"
+	}
+	card.Meter = &meter{Label: "Belegung " + d.Label, Percent: percent, Text: text,
+		Segments: []segment{{X: "0%", Width: svgPercent(percentOf(d.Used, d.Used+d.Free)), Class: level}}}
+
+	if d.SharesSpaceWith != "" {
+		card.Notes = append(card.Notes, "teilt sich den Platz mit "+labelOf(res, d.SharesSpaceWith)+"; oben nur einmal gezählt")
+	}
+	if d.Unreadable > 0 {
+		folders := fmt.Sprintf("%s Ordnern", formatCount(d.Unreadable))
+		if d.Unreadable == 1 {
+			folders = "1 Ordner"
+		}
+		card.Notes = append(card.Notes, "In "+folders+" durfte das Programm nicht lesen; die Ordnergrafik ist deshalb unvollständig.")
+	}
+	if d.Error == "" && d.ReadErrors > 0 {
+		card.Notes = append(card.Notes, fmt.Sprintf("%d Lesefehler beim Einlesen; die Platte sollte geprüft werden", d.ReadErrors))
+	}
+	if d.SkippedCount > 0 {
+		card.Notes = append(card.Notes, fmt.Sprintf("%d Ordner übersprungen (auf einer anderen Platte oder doppelt eingebunden)", d.SkippedCount))
+	}
+}
+
+const missing = "–"
 
 // formatSize schreibt eine Größe wie der Finder: 1 TB = 1000⁴ Bytes, eine
 // Nachkommastelle, Komma als Trennzeichen, zum Beispiel „1,2 TB“.

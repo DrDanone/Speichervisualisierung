@@ -1,0 +1,16 @@
+{{define "meter"}}<div class="bar" role="meter" aria-label="{{.Label}}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{.Percent}}" aria-valuetext="{{.Text}}">
+  <svg width="100%" height="100%" aria-hidden="true" focusable="false">
+    {{range .Segments}}<rect class="{{.Class}}" x="{{.X}}" y="0" width="{{.Width}}" height="100%">{{if .Title}}<title>{{.Title}}</title>{{end}}</rect>
+    {{end}}
+  </svg>
+</div>{{end}}
+
+{{define "card"}}<article class="card">
+  <h2>{{if .Color}}<span class="swatch {{.Color}}" aria-hidden="true"></span>{{end}}{{if .Link}}<a href="{{.Link}}">{{.Label}}</a>{{else}}{{.Label}}{{end}}</h2>
+  {{if .Alert}}<p class="alert">{{.Alert}}</p>{{end}}
+  {{with .Meter}}{{template "meter" .}}{{end}}
+  {{if .Numbers}}<p class="numbers">{{.Numbers}}</p>{{end}}
+  {{with .Meter}}<p class="percent">{{.Text}}</p>{{end}}
+  {{range .Notes}}<p class="note">{{.}}</p>
+  {{end}}
+</article>{{end}}

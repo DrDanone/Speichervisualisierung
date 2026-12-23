@@ -3,12 +3,17 @@ package main
 import (
 	"bytes"
 	"errors"
+	"log/slog"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/drdanone/speichervisualisierung/internal/config"
+	"github.com/drdanone/speichervisualisierung/internal/scan"
 )
 
 func noEnv(string) string { return "" }
@@ -73,5 +78,31 @@ func TestSplitLines(t *testing.T) {
 	got := splitLines(err)
 	if strings.Join(got, ",") != "a,b,c" {
 		t.Errorf("unerwartet: %v", got)
+	}
+}
+
+func TestGespeicherterStandGehtAnDenZeitplan(t *testing.T) {
+	finished := time.Date(2026, 12, 21, 3, 0, 0, 0, time.UTC)
+	cfg := config.Config{ScanAt: "03:00", Location: time.UTC}
+	start := func() bool { return true }
+	got := scheduleOptions(cfg, &scan.Result{Finished: finished}, start, slog.Default())
+	if !got.LastScan.Equal(finished) || got.At != "03:00" {
+		t.Errorf("Zeitplan: letzter Stand %v, Uhrzeit %q", got.LastScan, got.At)
+	}
+	if got := scheduleOptions(cfg, nil, start, slog.Default()); !got.LastScan.IsZero() {
+		t.Errorf("ohne Stand: %v", got.LastScan)
+	}
+}
+
+func TestBremseStehtImProtokoll(t *testing.T) {
+	var out bytes.Buffer
+	logger := slog.New(slog.NewTextHandler(&out, nil))
+	logScanPause(logger, 0)
+	if out.Len() != 0 {
+		t.Errorf("ohne Bremse keine Meldung: %q", out.String())
+	}
+	logScanPause(logger, 50*time.Millisecond)
+	if !strings.Contains(out.String(), "EINLESEN_PAUSE_MS") {
+		t.Errorf("Meldung fehlt: %q", out.String())
 	}
 }

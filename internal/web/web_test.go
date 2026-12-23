@@ -35,6 +35,7 @@ func TestSeitenAntworten(t *testing.T) {
 	}{
 		{"/", "text/html; charset=utf-8"},
 		{"/logo.svg", "image/svg+xml"},
+		{"/api/uebersicht", "application/json; charset=utf-8"},
 		{"/healthz", "text/plain; charset=utf-8"},
 		{"/style.css", "text/css; charset=utf-8"},
 		{"/app.js", "text/javascript; charset=utf-8"},

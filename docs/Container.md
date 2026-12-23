@@ -180,3 +180,15 @@ Das Werkzeug Trivy sucht im Container nach Bausteinen mit bekannten Sicherheitsl
 5. **Auf `main` liegen schon Änderungen, die noch nicht freigegeben werden sollen:** Die neue Version entsteht dann aus dem Stand der letzten Version in einem eigenen Zweig (`fix/…`), und ihr Tag steht auf diesem Zweig. Den Eintrag im Änderungsprotokoll danach auch nach `main` übernehmen.
 
 Ausnahmen für einzelne Funde sind nicht vorgesehen (`SECURITY.md`, „Fremder Code“).
+
+## 12. Die App startet nicht
+
+Für Markus: Die App startet nur, wenn alle eingetragenen Platten da sind. Fehlt beim Start eine, startet die ganze App nicht; das ist so gewollt. Die Seite kann das dann nicht selbst melden.
+
+1. Die Platte anschließen und einschalten.
+2. In ZimaOS nachsehen, ob sie erscheint.
+3. Danach die App in ZimaOS starten.
+
+Soll eine Platte dauerhaft weg, muss sie aus zwei Stellen heraus: aus der Startbeschreibung der App (`docker-compose.zimaos.yml`, Abschnitt `volumes`) und aus der Einstellung `PLATTEN` in der Einstellungsdatei auf dem Server. Claude hilft dabei.
+
+Wird eine Platte im laufenden Betrieb abgezogen und wieder angesteckt, sieht die App sie erst nach einem Neustart der App. Danach „Jetzt neu einlesen“ drücken.

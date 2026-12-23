@@ -75,5 +75,5 @@ Füllt Claude bei „Projekt einrichten“. Die Seiten und eigene Prüfungen ste
 | Port Testfassung | 9101 (am 18.12.2026 als frei geprüft) |
 | Programmiersprache | Go |
 | Testbefehl | `go test ./...` (die Prüfung auf GitHub läuft zusätzlich `gofmt -l .` und `go vet ./...`) |
-| Seiten im Start-Test | `/` und `/healthz` (dazu immer `/logo.svg`) |
+| Seiten im Start-Test | `/`, `/healthz`, `/api/status` und `/api/uebersicht` (dazu immer `/logo.svg`) |
 | Board | 9 (`https://github.com/users/DrDanone/projects/9`), Nummer in `.github/board.json` |

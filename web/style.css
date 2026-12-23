@@ -1,19 +1,64 @@
+:root {
+  color-scheme: light dark;
+  --background: #f3f5f8;
+  --surface: #fff;
+  --text: #1f2a37;
+  --muted: #526070;
+  --line: #e3e7ec;
+  --link: #2f5f8a;
+  --track: #dde2e9;
+  --used: #2f5f8a;
+  --warn: #e07b00;
+  --crit: #c62828;
+  --alert-background: #fdecea;
+  --alert-line: #e0a8a2;
+  --alert-text: #8a1c13;
+  --button: #2f5f8a;
+  --button-hover: #244a6c;
+  --color3: #3a5a78;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #141a21;
+    --surface: #1e2630;
+    --text: #e8edf3;
+    --muted: #a9b6c5;
+    --line: #33404e;
+    --link: #8fc0ea;
+    --track: #384452;
+    --used: #6fa8dc;
+    --warn: #f59e2c;
+    --crit: #ef5350;
+    --alert-background: #3d1f1d;
+    --alert-line: #7a3a35;
+    --alert-text: #ffc9c4;
+    --color3: #4d7299;
+  }
+}
+
 body {
   margin: 0;
   min-height: 100vh;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
   font-family: system-ui, sans-serif;
-  background: #f3f5f8;
-  color: #1f2a37;
+  background: var(--background);
+  color: var(--text);
 }
 
 main {
+  box-sizing: border-box;
+  width: 100%;
   max-width: 48rem;
-  padding: 2rem;
+  padding: 2rem 1rem;
   text-align: center;
+  overflow-wrap: anywhere;
+}
+
+a {
+  color: var(--link);
 }
 
 h1 {
@@ -21,46 +66,146 @@ h1 {
   margin: 1rem 0 0.5rem;
 }
 
+h2 {
+  font-size: 1.15rem;
+  margin: 0 0 0.75rem;
+}
+
 .problems {
   text-align: left;
-  background: #fdecea;
-  border: 1px solid #e0a8a2;
+  background: var(--alert-background);
+  border: 1px solid var(--alert-line);
   border-radius: 0.5rem;
   padding: 0.5rem 1.25rem 1rem;
 }
 
-.problems h2 {
-  font-size: 1.05rem;
+footer {
+  margin: 1rem 0 2rem;
+  font-size: 0.8rem;
+  color: var(--muted);
 }
 
-footer {
-  margin-top: 2rem;
-  font-size: 0.8rem;
-  color: #6b7785;
+.total,
+.card {
+  text-align: left;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  padding: 1rem 1.25rem;
+}
+
+.total {
+  margin-top: 1.5rem;
 }
 
 .disks {
-  width: 100%;
-  border-collapse: collapse;
-  margin: 1.5rem 0;
-  text-align: right;
-  background: #fff;
-  border-radius: 0.5rem;
+  list-style: none;
+  margin: 1rem 0 1.5rem;
+  padding: 0;
+  display: grid;
+  gap: 1rem;
 }
 
-.disks th,
-.disks td {
-  padding: 0.5rem 0.75rem;
-  border-bottom: 1px solid #e3e7ec;
+/* Die ganze Karte öffnet die Platte, nicht nur ihr Name. */
+.card {
+  position: relative;
 }
 
-.disks th:first-child,
-.disks td:first-child {
+.card h2 a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.card:has(a:hover),
+.card:has(a:focus-visible) {
+  border-color: var(--link);
+}
+
+.bar {
+  height: 1.25rem;
+  overflow: hidden;
+  border-radius: 0.4rem;
+  background: var(--track);
+}
+
+.bar svg {
+  display: block;
+}
+
+.bar rect {
+  stroke: var(--surface);
+  stroke-width: 1;
+}
+
+rect.normal {
+  fill: var(--used);
+}
+
+rect.warnung {
+  fill: var(--warn);
+}
+
+rect.kritisch {
+  fill: var(--crit);
+}
+
+/* Farben aus dem Logo, danach weitere gut unterscheidbare. */
+.farbe0 { fill: #f2a541; background: #f2a541; }
+.farbe1 { fill: #5cc8a8; background: #5cc8a8; }
+.farbe2 { fill: #6fa8dc; background: #6fa8dc; }
+.farbe3 { fill: var(--color3); background: var(--color3); }
+.farbe4 { fill: #c76b98; background: #c76b98; }
+.farbe5 { fill: #8e7cc3; background: #8e7cc3; }
+.farbe6 { fill: #93a84f; background: #93a84f; }
+.farbe7 { fill: #b5655a; background: #b5655a; }
+
+.swatch {
+  display: inline-block;
+  width: 0.8em;
+  height: 0.8em;
+  margin-right: 0.4em;
+  border-radius: 0.2em;
+}
+
+.legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  font-size: 0.9rem;
+}
+
+.numbers {
+  margin: 0.6rem 0 0.25rem;
+  font-weight: 600;
+}
+
+.percent,
+.note {
+  margin: 0.25rem 0 0;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.alert {
+  margin: 0 0 0.75rem;
+  padding: 0.4rem 0.75rem;
+  border-radius: 0.4rem;
+  background: var(--alert-background);
+  color: var(--alert-text);
+  font-weight: 600;
+}
+
+.back {
   text-align: left;
 }
 
-.disks small {
-  color: #6b7785;
+.hint,
+.next {
+  color: var(--muted);
 }
 
 .stand {
@@ -70,11 +215,10 @@ footer {
 
 .next {
   margin-top: 0.25rem;
-  color: #6b7785;
 }
 
 .running {
-  color: #2f5f8a;
+  color: var(--link);
 }
 
 button {
@@ -82,11 +226,11 @@ button {
   padding: 0.5rem 1.25rem;
   border: 0;
   border-radius: 0.5rem;
-  background: #2f5f8a;
+  background: var(--button);
   color: #fff;
   cursor: pointer;
 }
 
 button:hover {
-  background: #244a6c;
+  background: var(--button-hover);
 }

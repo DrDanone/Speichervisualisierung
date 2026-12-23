@@ -154,3 +154,35 @@ func TestPauseBremstUndLaesstSichAbbrechen(t *testing.T) {
 		t.Errorf("Status %+v", st)
 	}
 }
+
+func TestAbbrechenWaehrendDesSpeichernsWirdAbgelehnt(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, filepath.Join(root, "datei"), 10_000)
+	saving, release := make(chan struct{}), make(chan struct{})
+	r := NewRunner(context.Background(), []config.Disk{disk(root)}, Options{}, func(*Result) error {
+		close(saving)
+		<-release
+		return nil
+	}, nil, nil, nil)
+	r.Start()
+	<-saving
+	if r.Cancel() {
+		t.Error("Abbrechen wurde angenommen, obwohl schon gespeichert wird")
+	}
+	close(release)
+	r.Wait()
+	if st := r.Status(); st.Current == nil || st.LastError != "" {
+		t.Errorf("Ergebnis fehlt: %+v", st)
+	}
+}
+
+// Abbrechen kommt, nachdem das Einlesen fertig ist, aber vor dem Speichern.
+func TestAbbrechenKurzVorDemSpeichernVerwirftDasErgebnis(t *testing.T) {
+	r := &Runner{running: true, cancel: func() {}}
+	if !r.Cancel() {
+		t.Fatal("Abbrechen wurde abgelehnt")
+	}
+	if err := r.commit(nil); !errors.Is(err, context.Canceled) || r.saving {
+		t.Errorf("Ergebnis nicht verworfen: %v", err)
+	}
+}
