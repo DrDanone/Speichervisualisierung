@@ -4,6 +4,10 @@ Hier steht pro Version, was neu ist, was behoben wurde und was sich geändert ha
 
 ## Noch nicht freigegeben
 
+## v0.1.0 – 23.12.2026
+
+Erste freigegebene Version dieses Projekts, für den echten Betrieb.
+
 ### Neu
 
 - Ringgrafik zum Hineinklicken, für jede Platte und für alle zusammen („Alle Platten als Ring ansehen“ auf der Startseite). Ein Klick auf einen Ordner macht ihn zur Mitte, ein Klick in die Mitte führt zurück; oben steht der Pfad. Daneben stehen dieselben Einträge als Liste. Der Zurück-Knopf des Browsers funktioniert, und jede Ansicht lässt sich als Lesezeichen speichern.
@@ -48,7 +52,7 @@ Hier steht pro Version, was neu ist, was behoben wurde und was sich geändert ha
 - Das Repo ist öffentlich. Adresse des Servers, Plattennamen und -größen, belegte Ports und Namen anderer Programme auf dem Server stehen deshalb nicht mehr in den Unterlagen, sondern nur noch auf dem Server. Das Logo der Kachel kommt jetzt direkt aus dem Repo.
 - Die Testfassung ist eine feste App in ZimaOS mit eigener Kachel. Claude stellt sie für jede Abnahme mit `scripts/server/testfassung/umstellen.sh` auf den Pull Request um; Konto und Beispieldaten legt ein optionaler Grundstand an. Sie wird bei „Version freigeben“ nicht mehr abgeräumt (`docs/Container.md`, Abschnitt 7). Erprobt im Squashplaner. Beim ersten Mal in einem neuen Projekt installiert `umstellen.sh` die App selbst, und es meldet nicht mehr „Fertig“, wenn noch ein älterer Stand des Pull Requests läuft.
 
-## v0.1.0 – 16.11.2026
+## Stand der Vorlage (v0.1.0 vom 16.11.2026)
 
 ### Neu
 
