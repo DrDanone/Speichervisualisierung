@@ -145,6 +145,8 @@ func ParseDisks(value string) ([]Disk, error) {
 		switch {
 		case !namePattern.MatchString(name):
 			problems = append(problems, fmt.Errorf("PLATTEN, Eintrag „%s“: Der Name „%s“ darf nur aus Kleinbuchstaben, Ziffern, - und _ bestehen", entry, name))
+		case name == "alle": // steht in der Adresse für alle Platten zusammen
+			problems = append(problems, fmt.Errorf("PLATTEN, Eintrag „%s“: Der Name „alle“ ist vergeben; bitte einen anderen wählen", entry))
 		case label == "":
 			problems = append(problems, fmt.Errorf("PLATTEN, Eintrag „%s“: Der Anzeigename fehlt", entry))
 		case !path.IsAbs(diskPath):

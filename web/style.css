@@ -16,6 +16,7 @@
   --button: #2f5f8a;
   --button-hover: #244a6c;
   --color3: #3a5a78;
+  --gray: #a3acb8;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -34,6 +35,7 @@
     --alert-line: #7a3a35;
     --alert-text: #ffc9c4;
     --color3: #4d7299;
+    --gray: #65707d;
   }
 }
 
@@ -233,4 +235,210 @@ button {
 
 button:hover {
   background: var(--button-hover);
+}
+
+/* Ringgrafik und Liste */
+main.wide {
+  max-width: 68rem;
+}
+
+.explorer {
+  margin-top: 1.5rem;
+  text-align: left;
+}
+
+.crumbs {
+  list-style: none;
+  margin: 0 0 0.75rem;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.4rem;
+}
+
+.crumbs li + li::before {
+  content: "›";
+  margin-right: 0.4rem;
+  color: var(--muted);
+}
+
+.notice:empty {
+  display: none;
+}
+
+.notice {
+  color: var(--muted);
+}
+
+.explorer-body {
+  display: grid;
+  gap: 1.5rem;
+  align-items: start;
+}
+
+@media (min-width: 52rem) {
+  .explorer-body {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+
+.ring {
+  display: block;
+  width: 100%;
+  max-width: 30rem;
+  margin: 0 auto;
+}
+
+.ring path {
+  stroke: var(--background);
+  stroke-width: 1;
+  fill: var(--segment);
+}
+
+.ring .farbe0 { --segment: #f2a541; }
+.ring .farbe1 { --segment: #5cc8a8; }
+.ring .farbe2 { --segment: #6fa8dc; }
+.ring .farbe3 { --segment: var(--color3); }
+.ring .farbe4 { --segment: #c76b98; }
+.ring .farbe5 { --segment: #8e7cc3; }
+.ring .farbe6 { --segment: #93a84f; }
+.ring .farbe7 { --segment: #b5655a; }
+.ring .grau { --segment: var(--gray); }
+
+/* Freier Platz: nur umrandet, damit er sich von allem Belegten abhebt. */
+.ring path.frei {
+  fill: var(--surface);
+  stroke: var(--muted);
+  stroke-dasharray: 4 3;
+}
+
+/* Nach außen heller. */
+.ring .ebene2 { fill: color-mix(in srgb, var(--segment), #fff 12%); }
+.ring .ebene3 { fill: color-mix(in srgb, var(--segment), #fff 25%); }
+/* Dateien: ein deutlich hellerer Ton, egal in welchem Ring. */
+.ring path.datei { fill: color-mix(in srgb, var(--segment), #fff 75%); }
+.ring .grau.ebene2,
+.ring .grau.ebene3 { fill: var(--gray); }
+
+.ring .folder,
+.ring .up {
+  cursor: pointer;
+}
+
+.ring path:hover,
+.ring path.selected {
+  stroke: var(--text);
+  stroke-width: 2;
+}
+
+.center circle {
+  fill: var(--surface);
+  stroke: var(--line);
+}
+
+.center.up:hover circle,
+.center.up:focus-visible circle {
+  stroke: var(--link);
+  stroke-width: 3;
+}
+
+.center text {
+  fill: var(--text);
+  text-anchor: middle;
+  font-size: 13.5px;
+}
+
+.center .center-small {
+  font-size: 11px;
+  fill: var(--muted);
+}
+
+.center .center-name {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.turn {
+  animation: ring-in 250ms ease-out;
+}
+
+@keyframes ring-in {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .turn {
+    animation: none;
+  }
+}
+
+.detail {
+  min-height: 3em;
+  margin: 0.5rem 0 0;
+  text-align: center;
+}
+
+.entries {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.6rem;
+}
+
+.entry-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.2rem;
+}
+
+.entry-head > :first-child {
+  min-width: 0;
+}
+
+.entry-size {
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+.entry-bar {
+  display: block;
+  width: 100%;
+  height: 0.5rem;
+  border-radius: 0.25rem;
+  background: var(--track);
+}
+
+rect.grau {
+  fill: var(--gray);
+}
+
+.entry-bar rect.datei {
+  opacity: 0.55;
+}
+
+.entry-bar rect.frei {
+  fill: var(--surface);
+  stroke: var(--muted);
+  stroke-dasharray: 4 3;
+}
+
+.explain {
+  font-size: 0.9rem;
+  text-align: center;
+}
+
+.toggle {
+  display: block;
+  font-size: 0.9rem;
+  text-align: center;
+  color: var(--muted);
+}
+
+.toggle[hidden] {
+  display: none;
 }

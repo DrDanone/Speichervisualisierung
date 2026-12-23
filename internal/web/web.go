@@ -49,7 +49,7 @@ func New(opts Options) (http.Handler, error) {
 	if opts.Now == nil {
 		opts.Now = time.Now
 	}
-	tmpl, err := template.ParseFS(siteFiles.Files, "index.html", "platte.html", "teile.html")
+	tmpl, err := template.ParseFS(siteFiles.Files, "index.html", "platte.html", "alle.html", "teile.html")
 	if err != nil {
 		return nil, fmt.Errorf("Seiten laden: %w", err)
 	}
@@ -59,7 +59,9 @@ func New(opts Options) (http.Handler, error) {
 	mux.HandleFunc("GET /{$}", s.handleIndex)
 	mux.HandleFunc("GET /healthz", handleHealth)
 	mux.HandleFunc("GET /platte/{name}", s.handleDisk)
+	mux.HandleFunc("GET /alle", s.handleAll)
 	mux.HandleFunc("GET /api/uebersicht", s.handleOverview)
+	mux.HandleFunc("GET /api/baum", s.handleTree)
 	// Fremde Seiten dürfen das Einlesen nicht auslösen: Der Browser schickt
 	// bei solchen Anfragen Sec-Fetch-Site bzw. Origin mit, dann gibt es 403.
 	// Anfragen ohne diese Kopfzeilen (zum Beispiel wget auf dem Server) gehen durch.
@@ -68,9 +70,11 @@ func New(opts Options) (http.Handler, error) {
 	mux.Handle("POST /api/abbrechen", protection.Handler(http.HandlerFunc(s.handleCancel)))
 	mux.HandleFunc("GET /api/status", s.handleStatus)
 	for path, contentType := range map[string]string{
-		"/logo.svg":  "image/svg+xml",
-		"/style.css": "text/css; charset=utf-8",
-		"/app.js":    "text/javascript; charset=utf-8",
+		"/logo.svg":     "image/svg+xml",
+		"/style.css":    "text/css; charset=utf-8",
+		"/app.js":       "text/javascript; charset=utf-8",
+		"/ring.js":      "text/javascript; charset=utf-8",
+		"/ring-math.js": "text/javascript; charset=utf-8",
 	} {
 		if err := s.addStatic(mux, path, contentType); err != nil {
 			return nil, err
@@ -123,6 +127,15 @@ func (s *server) handleDisk(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	s.render(w, http.StatusNotFound, "platte.html", diskData{Version: s.opts.Version, Missing: true})
+}
+
+// handleAll zeigt die Ringgrafik über alle Platten.
+func (s *server) handleAll(w http.ResponseWriter, _ *http.Request) {
+	data := allData{Version: s.opts.Version}
+	if s.opts.Scanner != nil {
+		data.HasData = len(allSource(s.opts.Scanner.Status().Current).subs) > 0
+	}
+	s.render(w, http.StatusOK, "alle.html", data)
 }
 
 // render erzeugt die Seite erst vollständig, damit ein Fehler keine halbe
