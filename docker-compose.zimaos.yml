@@ -38,8 +38,9 @@ services:
       # wo liegt, steht in docs/Spezifikation.md, Abschnitt 2. Ohne
       # create_host_path legt Docker keinen fehlenden Ordner selbst an
       # (als Administrator), sondern der Container startet nicht.
-      # recursive: readonly schützt auch alles, was in einem Ordner
-      # eingehängt ist; kann der Server das nicht, startet der Container nicht.
+      # Achtung: ZimaOS schützt so nur die oberste Ebene, nicht was darin
+      # zusätzlich eingehängt ist. Unter /DATA wird das deshalb verdeckt
+      # (siehe unten). Die genauere Angabe „recursive“ lehnt ZimaOS ab.
       # Speicher
       - type: bind
         source: /media/Speicher
@@ -47,7 +48,6 @@ services:
         read_only: true
         bind:
           create_host_path: false
-          recursive: readonly
       # Laufwerk
       - type: bind
         source: /media/Laufwerk
@@ -55,7 +55,6 @@ services:
         read_only: true
         bind:
           create_host_path: false
-          recursive: readonly
       # Backup
       - type: bind
         source: /media/Backup
@@ -63,7 +62,6 @@ services:
         read_only: true
         bind:
           create_host_path: false
-          recursive: readonly
       # SSD2
       - type: bind
         source: /media/SSD2
@@ -71,7 +69,6 @@ services:
         read_only: true
         bind:
           create_host_path: false
-          recursive: readonly
       # ZimaOS-HD, die Systemplatte
       - type: bind
         source: /DATA
@@ -79,13 +76,17 @@ services:
         read_only: true
         bind:
           create_host_path: false
-          # Unter /DATA/.media hängen die vier anderen Platten noch einmal.
-          # "disabled" nimmt sie gar nicht mit: Im Container ist
-          # /platten/zimaos-hd/.media leer. So kann auch bei einem älteren
-          # Docker nichts über diesen Weg geschrieben werden, und nichts
-          # wird doppelt gezählt. Kennt der Server die Angabe nicht, startet
-          # der Container nicht (das ist gewollt).
-          recursive: disabled
+      # Unter /DATA/.media hängen die vier anderen Platten noch einmal, unter
+      # /DATA/.docker die Ordner anderer Programme, beide ohne Schreibschutz.
+      # Je ein leerer, schreibgeschützter Ordner im Arbeitsspeicher legt sich
+      # im Container darüber. So führt kein Weg dorthin, und nichts wird
+      # doppelt gezählt.
+      - type: tmpfs
+        target: /platten/zimaos-hd/.media
+        read_only: true
+      - type: tmpfs
+        target: /platten/zimaos-hd/.docker
+        read_only: true
 
 # Angaben für die Kachel in der ZimaOS-Übersicht.
 x-casaos:
