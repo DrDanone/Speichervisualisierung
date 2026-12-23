@@ -101,6 +101,21 @@ export function formatFiles(n) {
   return n === 1 ? '1 Datei' : `${formatCount(n)} Dateien`;
 }
 
+// describeEntry ist der Text beim Zeigen oder Antippen; total ist die Größe
+// des Ordners in der Mitte.
+export function describeEntry(node, total) {
+  const facts = [node.n, formatSize(node.s), formatPercent(node.s, total)];
+  if (node.f > 0 && (!node.file || node.agg)) facts.push(formatFiles(node.f));
+  return facts.join(' · ') + (node.info ? ` – ${node.info}` : '');
+}
+
+// pageTitle nennt den offenen Ordner und seine Platte, damit Lesezeichen
+// sich unterscheiden.
+export function pageTitle(names) {
+  const open = names.length > 1 ? [names[names.length - 1]] : [];
+  return [...open, names[0], 'Speicher'].join(' – ');
+}
+
 // pageQuery ist der Teil der Seitenadresse, der den Ordner nennt.
 export function pageQuery(path) {
   return path === '' ? '' : `?pfad=${encodeURIComponent(path)}`;

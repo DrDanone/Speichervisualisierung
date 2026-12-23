@@ -198,3 +198,11 @@ func TestEinlesenPause(t *testing.T) {
 		}
 	}
 }
+
+// „alle“ steht in der Adresse für alle Platten zusammen.
+func TestParseDisksLehntNamenAlleAb(t *testing.T) {
+	disks, err := ParseDisks("alle=Alles=/platten/a;b=B=/platten/b")
+	if err == nil || len(disks) != 1 || disks[0].Name != "b" {
+		t.Errorf("Platten %v, Fehler %v", disks, err)
+	}
+}

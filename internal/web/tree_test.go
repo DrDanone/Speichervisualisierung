@@ -328,3 +328,37 @@ func TestRingSeiten(t *testing.T) {
 		}
 	}
 }
+
+// Die Farben bei „Alle Platten“ passen zur Startseite, auch wenn davor zwei
+// Einträge auf derselben Platte liegen.
+func TestBaumFarbenWieAufDerStartseite(t *testing.T) {
+	a := treeDisk("a", 1000, folder("A", 300))
+	b := treeDisk("b", 1000, folder("B", 200))
+	b.SharesSpaceWith = "a"
+	c := treeDisk("c", 1000, folder("C", 100))
+	_, got, _ := tree(t, "/api/baum?platte=alle&tiefe=1", a, b, c)
+	colors := map[string]string{}
+	for _, d := range got.Tree.Children {
+		colors[d.Key] = d.Color
+	}
+	for _, card := range diskCards(&scan.Result{Disks: []*scan.DiskResult{a, b, c}}) {
+		if card.Name != "b" && colors[card.Name] != card.Color {
+			t.Errorf("%s: %s statt %s", card.Name, colors[card.Name], card.Color)
+		}
+	}
+	if colors["b"] == colors["a"] || colors["b"] == colors["c"] {
+		t.Errorf("geteilte Platte ohne eigene Farbe: %v", colors)
+	}
+}
+
+func TestRestZaehltBeiDerGrenzeMit(t *testing.T) {
+	var many []*scan.Node
+	for i := range maxEntries {
+		many = append(many, folder(fmt.Sprintf("o%03d", i), 10))
+	}
+	disk := treeDisk("a", maxEntries*10+7, folder("A", maxEntries*10, many...))
+	_, got, _ := tree(t, "/api/baum?platte=a&tiefe=1", disk)
+	if n := count(got.Tree); n != maxEntries {
+		t.Errorf("%d Einträge statt %d", n, maxEntries)
+	}
+}

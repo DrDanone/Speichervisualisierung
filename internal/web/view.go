@@ -131,17 +131,24 @@ func totalView(res *scan.Result) *totalData {
 	return total
 }
 
-// diskCards bereitet die Karten der Platten auf.
-func diskCards(res *scan.Result) []diskCard {
-	if res == nil {
-		return nil
-	}
+// diskColors gibt jeder gezählten Platte die Farbklasse ihres Abschnitts im
+// Gesamtbalken; Einträge auf derselben Platte teilen sie sich.
+func diskColors(res *scan.Result) map[string]string {
 	colors := map[string]string{}
 	for i, part := range scan.Summarize(res).Parts {
 		for _, name := range part.Names {
 			colors[name] = colorClass(i)
 		}
 	}
+	return colors
+}
+
+// diskCards bereitet die Karten der Platten auf.
+func diskCards(res *scan.Result) []diskCard {
+	if res == nil {
+		return nil
+	}
+	colors := diskColors(res)
 	cards := make([]diskCard, 0, len(res.Disks))
 	for _, d := range res.Disks {
 		card := diskCard{Name: d.Name, Label: d.Label, Link: "/platte/" + d.Name, Color: colors[d.Name], HasTree: d.HasData()}

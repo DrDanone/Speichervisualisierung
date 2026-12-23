@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  arcPath, formatFiles, formatPercent, formatSize, listColors, pageQuery, ringSegments,
+  arcPath, describeEntry, formatFiles, formatPercent, formatSize, listColors, pageQuery, pageTitle, ringSegments,
 } from './ring-math.js';
 
 const dir = (n, s, c) => ({ n, s, f: 1, c });
@@ -67,4 +67,16 @@ test('Anteil, Anzahl und Adresse', () => {
   assert.equal(formatFiles(12345), '12.345 Dateien');
   assert.equal(pageQuery(''), '');
   assert.equal(pageQuery('a b/c&d'), '?pfad=a%20b%2Fc%26d');
+});
+
+test('Beim Zeigen: Anzahl auch bei „(kleinere Dateien)“, nicht bei einer einzelnen Datei', () => {
+  const small = { n: '(kleinere Dateien)', s: 500, f: 1234, file: true, agg: true };
+  assert.equal(describeEntry(small, 1000), '(kleinere Dateien) · 500 Bytes · 50,0 % · 1.234 Dateien');
+  assert.equal(describeEntry({ n: 'a.mkv', s: 500, f: 1, file: true }, 1000), 'a.mkv · 500 Bytes · 50,0 %');
+  assert.equal(describeEntry({ n: 'Rest', s: 500, f: 0, agg: true, info: 'Warum.' }, 1000), 'Rest · 500 Bytes · 50,0 % – Warum.');
+});
+
+test('Seitentitel nennt den offenen Ordner', () => {
+  assert.equal(pageTitle(['HDD 1']), 'HDD 1 – Speicher');
+  assert.equal(pageTitle(['HDD 1', 'Filme', '2024']), '2024 – HDD 1 – Speicher');
 });

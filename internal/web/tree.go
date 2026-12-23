@@ -80,15 +80,24 @@ func allSource(res *scan.Result) source {
 	if res == nil {
 		return root
 	}
-	// Die Farben folgen der Reihenfolge der Platten und passen so zum
-	// Gesamtbalken. Anders als dort bekommt auch ein Eintrag, der sich den
-	// Platz teilt, eine eigene, sonst wären beide im Ring nicht zu trennen.
+	// Jede Platte bekommt ihre Farbe von der Startseite. Teilt sie sich den
+	// Platz mit einer früheren, bekommt sie eine noch freie, sonst wären beide
+	// im Ring nicht zu trennen.
+	colors := diskColors(res)
+	free := len(scan.Summarize(res).Parts)
+	used := map[string]bool{}
 	for _, d := range res.Disks {
 		if !d.HasData() {
 			continue
 		}
 		s := diskSource(res, d)
-		s.out.Key, s.out.Color = d.Name, colorClass(len(root.subs))
+		color := colors[d.Name]
+		if color == "" || used[color] {
+			color = colorClass(free)
+			free++
+		}
+		used[color] = true
+		s.out.Key, s.out.Color = d.Name, color
 		root.out.Size += s.out.Size
 		root.out.Files += s.out.Files
 		root.subs = append(root.subs, s)

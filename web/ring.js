@@ -1,7 +1,7 @@
 // Ringgrafik und Liste einer Platte oder aller Platten. Die Daten kommen von
 // /api/baum. Namen werden nur als Text eingesetzt (textContent), nie als HTML.
 import {
-  arcPath, formatFiles, formatPercent, formatSize, listColors, pageQuery, ringSegments,
+  arcPath, describeEntry, formatPercent, formatSize, listColors, pageQuery, pageTitle, ringSegments,
 } from './ring-math.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
@@ -74,6 +74,9 @@ async function load(path, hint = '') {
       explorer.hidden = false;
       return;
     }
+    // Beim Neuzeichnen verschwindet das angewählte Element; ohne das Folgende
+    // begänne die Bedienung mit der Tastatur wieder am Seitenanfang.
+    const hadFocus = explorer.contains(document.activeElement);
     view = body;
     selected = null;
     notice.textContent = [hint, ...(body.hinweise ?? [])].filter(Boolean).join(' ');
@@ -82,6 +85,8 @@ async function load(path, hint = '') {
     drawCrumbs();
     drawRing();
     drawList();
+    document.title = pageTitle(view.namen);
+    if (hadFocus) crumbs.querySelector('[aria-current]').focus({ preventScroll: true });
   } catch {
     if (mine !== request) return;
     notice.textContent = 'Der Server antwortet gerade nicht.';
@@ -103,17 +108,13 @@ function drawCrumbs() {
   const parts = view.pfad === '' ? [] : view.pfad.split('/');
   crumbs.replaceChildren(...view.namen.map((name, i) => {
     const item = element('li');
-    if (i === view.namen.length - 1) item.append(element('span', { 'aria-current': 'page' }, name));
+    if (i === view.namen.length - 1) item.append(element('span', { 'aria-current': 'page', tabindex: '-1' }, name));
     else item.append(link(parts.slice(0, i).join('/'), name));
     return item;
   }));
 }
 
-function describe(node) {
-  const facts = [node.n, formatSize(node.s), formatPercent(node.s, view.baum.s)];
-  if (node.f > 0 && !node.file) facts.push(formatFiles(node.f));
-  return facts.join(' · ') + (node.info ? ` – ${node.info}` : '');
-}
+const describe = (node) => describeEntry(node, view.baum.s);
 
 function drawRing() {
   const tree = view.baum;
