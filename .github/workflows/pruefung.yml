@@ -107,8 +107,8 @@ jobs:
 
       - run: go test -race ./...
 
-      # Der Rechenteil der Ringgrafik ist JavaScript; Node ist vorinstalliert.
-      - run: node --test web/ring-math.test.js
+      # Der Rechenteil von Ringgrafik und Listen ist JavaScript; Node ist vorinstalliert.
+      - run: node --test web/ring-math.test.js web/list-math.test.js
 
   container:
     name: Bau des Containers und Start-Test

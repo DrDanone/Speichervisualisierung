@@ -54,7 +54,7 @@ func New(opts Options) (http.Handler, error) {
 	if opts.Now == nil {
 		opts.Now = time.Now
 	}
-	tmpl, err := template.ParseFS(siteFiles.Files, "index.html", "platte.html", "alle.html", "teile.html")
+	tmpl, err := template.ParseFS(siteFiles.Files, "index.html", "platte.html", "alle.html", "groesste.html", "teile.html")
 	if err != nil {
 		return nil, fmt.Errorf("Seiten laden: %w", err)
 	}
@@ -67,6 +67,8 @@ func New(opts Options) (http.Handler, error) {
 	mux.HandleFunc("GET /alle", s.handleAll)
 	mux.HandleFunc("GET /api/uebersicht", s.handleOverview)
 	mux.HandleFunc("GET /api/baum", s.handleTree)
+	mux.HandleFunc("GET /groesste", s.handleLargestPage)
+	mux.HandleFunc("GET /api/groesste", s.handleLargest)
 	// Fremde Seiten dürfen das Einlesen nicht auslösen: Der Browser schickt
 	// bei solchen Anfragen Sec-Fetch-Site bzw. Origin mit, dann gibt es 403.
 	// Anfragen ohne diese Kopfzeilen (zum Beispiel wget auf dem Server) gehen durch.
@@ -80,6 +82,9 @@ func New(opts Options) (http.Handler, error) {
 		"/app.js":       "text/javascript; charset=utf-8",
 		"/ring.js":      "text/javascript; charset=utf-8",
 		"/ring-math.js": "text/javascript; charset=utf-8",
+		"/buttons.js":   "text/javascript; charset=utf-8",
+		"/list.js":      "text/javascript; charset=utf-8",
+		"/list-math.js": "text/javascript; charset=utf-8",
 	} {
 		if err := s.addStatic(mux, path, contentType); err != nil {
 			return nil, err
