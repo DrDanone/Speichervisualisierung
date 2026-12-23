@@ -63,6 +63,23 @@ pruefe "PLATTEN" enthaelt "$tmp/env" \
 pruefe "FREIGABEN" enthaelt "$tmp/env" '/platten/alpha=smb://server.test/Alpha;'
 pruefe "SERVERPFADE" enthaelt "$tmp/env" '/platten/alpha=/media/Alpha;'
 
+# Zusätzliche Einhängungen innerhalb einer Platte werden gemeldet.
+{
+    zeile /media/Alpha ext4
+    zeile '/media/Zwei\040Worte' ext4
+    zeile /media/Alpha/innen ext4
+    zeile '/media/Zwei\040Worte/innen' ext4
+    zeile /DATA/AppData/innen ext4
+    zeile /DATA/.media/Alpha ext4
+    zeile /DATA/.docker/overlay2/x/merged overlay
+    zeile /media/Alpha2/fremd ext4
+} >"$tmp/innen"
+sh "$skript" <"$tmp/innen" >/dev/null 2>"$tmp/warnung"
+pruefe "Warnung in einer Platte" enthaelt "$tmp/warnung" 'eingehängt: /media/Alpha/innen '
+pruefe "Warnung bei Name mit Leerzeichen" enthaelt "$tmp/warnung" 'eingehängt: /media/Zwei Worte/innen '
+pruefe "Warnung auf der Systemplatte" enthaelt "$tmp/warnung" 'eingehängt: /DATA/AppData/innen '
+pruefe "genau diese drei Warnungen" test "$(grep -c WARNUNG "$tmp/warnung")" -eq 3
+
 # Fehlerfälle: Es darf nie eine halbe Datei entstehen.
 bricht_ab() { # bricht_ab <Einhängepunkt …>
     for punkt in "$@"; do zeile "$punkt" ext4; done | sh "$skript" >"$tmp/aus" 2>/dev/null && return 1

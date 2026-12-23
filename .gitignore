@@ -7,6 +7,10 @@
 id_rsa*
 id_ed25519*
 
+# Ausgefüllte Startbeschreibung mit den echten Plattennamen
+# (docs/Container.md, Abschnitt 13).
+*-zimaos.yml
+
 # Daten der Programme liegen auf dem Server, nicht im Repo.
 /data/
 /daten/

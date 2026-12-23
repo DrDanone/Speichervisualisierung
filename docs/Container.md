@@ -211,6 +211,7 @@ ssh heimserver cat /proc/self/mountinfo |
 ```
 
 - Als Platte zählt jede Einhängung direkt unter `/media`, außer der EFI-Startpartition und Netzlaufwerken. Die gefundenen Namen meldet das Skript; vor dem Weitergeben mit ZimaOS vergleichen (ein eingesteckter Stick zählt auch).
+- Meldet das Skript eine „WARNUNG“, ist in einer Platte zusätzlich etwas eingehängt, das im Container beschreibbar wäre: erst klären, dann installieren.
 - Vorher die aktuelle Version in der Zeile `image:` eintragen.
 - Neue oder entfernte Platte: zusätzlich die Zeilen für die `.env` erzeugen (`… | sh scripts/server/startbeschreibung.sh --einstellungen <server-adresse>`) und die drei Zeilen dort ersetzen. Die Freigabe einer Platte muss dafür so heißen wie die Platte.
 - Das Programm sucht die Platten bewusst nicht selbst: Dafür müsste der ganze Ordner `/media` in den Container, und die Platten darin wären bei ZimaOS nicht mehr schreibgeschützt (Abschnitt 9).

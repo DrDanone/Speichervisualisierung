@@ -30,8 +30,9 @@ fehler() {
     exit 1
 }
 
+liste=$(cat)
 # Feld 5 ist der Einhängepunkt; die Art des Dateisystems steht nach dem „-“.
-namen=$(awk '
+namen=$(printf '%s\n' "$liste" | awk '
     $5 ~ /^\/media\/[^\/]+$/ {
         art = ""
         for (i = 7; i < NF; i++) if ($i == "-") { art = $(i + 1); break }
@@ -42,6 +43,26 @@ namen=$(awk '
     }
 ')
 [ -n "$namen" ] || fehler "keine eingehängte Platte unter /media gefunden."
+
+# ZimaOS schützt nur die oberste Ebene. Was in einer Platte zusätzlich
+# eingehängt ist, wäre im Container beschreibbar; das wird gemeldet. Unter
+# /DATA sind .media und .docker in der Vorlage verdeckt.
+printf '%s\n' "$liste" | NAMEN="$namen" awk '
+    BEGIN { n = split(ENVIRON["NAMEN"], zeilen, "\n") }
+    {
+        punkt = $5
+        warnen = punkt ~ /^\/DATA\/./ && punkt !~ /^\/DATA\/\.(media|docker)(\/|$)/
+        for (i = 1; i <= n; i++) {
+            # ENVIRON lässt \040 stehen, so wie mountinfo es schreibt.
+            if (index(punkt, "/media/" zeilen[i] "/") == 1) warnen = 1
+        }
+        if (warnen) {
+            gsub(/\\040/, " ", punkt)
+            print "WARNUNG: In einer Platte ist zusätzlich etwas eingehängt: " punkt \
+                " (im Container wäre es beschreibbar, bitte vor dem Installieren klären)."
+        }
+    }
+' >&2
 
 block=""
 platten=""
