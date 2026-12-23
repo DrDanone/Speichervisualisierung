@@ -3,6 +3,7 @@ package web
 import (
 	"encoding/json"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -27,7 +28,11 @@ type treeJSON struct {
 
 // sharedFreeInfo erklärt den freien Platz einer Platte, von der nur einzelne
 // Ordner gezeigt werden: Belegtes daneben erscheint nicht.
-const sharedFreeInfo = "Frei auf der ganzen Platte. Sie wird von mehreren Einträgen genutzt; was außerhalb dieses Eintrags liegt, ist hier nicht gezeichnet."
+const (
+	sharedFreeInfo = "Frei auf der ganzen Platte. Sie wird von mehreren Einträgen genutzt; was außerhalb dieses Eintrags liegt, ist hier nicht gezeichnet."
+	// allSharedFreeInfo ist dasselbe für „Alle Platten“.
+	allSharedFreeInfo = "Frei auf den ganzen Platten. Mehrere Einträge liegen auf derselben Platte; was dort außerhalb der gezeigten Ordner liegt, ist hier nicht gezeichnet."
+)
 
 type treeError struct {
 	Message string `json:"fehler"`
@@ -100,6 +105,9 @@ func (s *server) handleTree(w http.ResponseWriter, r *http.Request) {
 	case d == nil:
 		sum := scan.Summarize(res)
 		out.Free = &sum.Free // jede Platte zählt darin nur einmal
+		if slices.ContainsFunc(res.Disks, func(d *scan.DiskResult) bool { return d.HasData() && d.SharesSpaceWith != "" }) {
+			out.FreeInfo = allSharedFreeInfo
+		}
 	default:
 		out.Color = diskColorsInTree(res)[d.Name]
 		if len(inDisk) == 0 {

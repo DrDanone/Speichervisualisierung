@@ -1,7 +1,8 @@
 // Ringgrafik und Liste einer Platte oder aller Platten. Die Daten kommen von
 // /api/baum. Namen werden nur als Text eingesetzt (textContent), nie als HTML.
 import {
-  arcPath, describeEntry, explanation, formatPercent, formatSize, freeNode, isFolder, listColors,
+  arcPath, describeEntry, explanation, formatPercent, formatSize, freeNode, freeShownByDefault, isFolder,
+  listColors,
   pageQuery, pageTitle, ringSegments,
 } from './ring-math.js';
 
@@ -23,6 +24,7 @@ let view = null; // die angezeigte Antwort
 let request = 0; // nur die Antwort auf die neueste Anfrage zählt
 let pointer = 'mouse';
 let selected = null; // zuletzt angetippter Abschnitt
+let freeChoice = null; // Stellung des Schalters, sobald man ihn benutzt hat
 
 const currentPath = () => new URLSearchParams(location.search).get('pfad') ?? '';
 const join = (base, parts) => [...(base === '' ? [] : [base]), ...parts].join('/');
@@ -165,14 +167,19 @@ function drawRing() {
   const name = tree.n.length > 16 ? `${tree.n.slice(0, 15)}…` : tree.n;
   // Der freie Platz steht in der Mitte auch dann, wenn er im Ring
   // ausgeblendet ist.
+  // Wird die Platte geteilt, zählt die Mitte nur die gezeigten Ordner; das
+  // darf nicht „belegt“ heißen, denn auf der Platte liegt mehr.
   const hasFree = view.frei !== undefined;
+  let lines = [[formatSize(tree.s)]];
+  if (hasFree && view.freiInfo) lines = [...lines, ['in diesen Ordnern', 'center-small'], [`${formatSize(view.frei)} frei`]];
+  else if (hasFree) lines = [[`${formatSize(tree.s)} belegt`], [`${formatSize(view.frei)} frei`]];
+  const top = -6 * lines.length + 2;
   center.append(
     shape('circle', { r: CENTER - 4 }),
     shape('title', {}, canGoUp ? `${tree.n} – eine Ebene zurück` : tree.n),
-    shape('text', { y: hasFree ? -16 : -6, class: 'center-name' }, name),
-    shape('text', { y: hasFree ? 6 : 16 }, hasFree ? `${formatSize(tree.s)} belegt` : formatSize(tree.s)),
+    shape('text', { y: top - 4, class: 'center-name' }, name),
+    ...lines.map(([text, style], i) => shape('text', { y: top + 16 + i * 18, ...(style && { class: style }) }, text)),
   );
-  if (hasFree) center.append(shape('text', { y: 26 }, `${formatSize(view.frei)} frei`));
   ring.replaceChildren(root, center);
 }
 
@@ -201,12 +208,16 @@ function drawList() {
 
 function draw() {
   freeToggle.closest('label').hidden = view.frei === undefined;
-  explain.textContent = explanation(view.baum, view.platte === 'alle' && view.pfad === '', shownFree() > 0);
+  const byDefault = freeShownByDefault(view.baum.s, view.frei ?? 0);
+  freeToggle.checked = freeChoice ?? byDefault;
+  explain.textContent = explanation(view.baum, view.platte === 'alle' && view.pfad === '', shownFree() > 0,
+    freeChoice === null && !byDefault);
   drawRing();
   drawList();
 }
 
 freeToggle.addEventListener('change', () => {
+  freeChoice = freeToggle.checked;
   selected = null;
   detail.textContent = '';
   draw();

@@ -396,3 +396,17 @@ func TestBaumFreierPlatz(t *testing.T) {
 		}
 	}
 }
+
+// Liegen Einträge auf derselben Platte, muss auch „Alle Platten“ erklären,
+// dass nicht alles Belegte gezeigt wird.
+func TestBaumErklaerungBeiGeteiltemPlatz(t *testing.T) {
+	a := treeDisk("a", 1000, folder("A", 600))
+	b := treeDisk("b", 4000, folder("B", 100))
+	for _, shared := range []bool{false, true} {
+		b.SharesSpaceWith = map[bool]string{true: "a"}[shared]
+		_, got, _ := tree(t, "/api/baum?platte=alle", a, b)
+		if (got.FreeInfo != "") != shared {
+			t.Errorf("geteilt %v: Erklärung %q", shared, got.FreeInfo)
+		}
+	}
+}

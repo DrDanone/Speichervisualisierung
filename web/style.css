@@ -313,10 +313,10 @@ main.wide {
 }
 
 /* Nach außen heller. */
-.ring .ebene2 { fill: color-mix(in srgb, var(--segment), #fff 25%); }
-.ring .ebene3 { fill: color-mix(in srgb, var(--segment), #fff 45%); }
+.ring .ebene2 { fill: color-mix(in srgb, var(--segment), #fff 12%); }
+.ring .ebene3 { fill: color-mix(in srgb, var(--segment), #fff 25%); }
 /* Dateien: ein deutlich hellerer Ton, egal in welchem Ring. */
-.ring path.datei { fill: color-mix(in srgb, var(--segment), #fff 65%); }
+.ring path.datei { fill: color-mix(in srgb, var(--segment), #fff 75%); }
 .ring .grau.ebene2,
 .ring .grau.ebene3 { fill: var(--gray); }
 
@@ -346,6 +346,11 @@ main.wide {
   fill: var(--text);
   text-anchor: middle;
   font-size: 13.5px;
+}
+
+.center .center-small {
+  font-size: 11px;
+  fill: var(--muted);
 }
 
 .center .center-name {

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  arcPath, describeEntry, explanation, freeNode, formatFiles, formatPercent, formatSize, listColors, pageQuery, pageTitle, ringSegments,
+  arcPath, describeEntry, explanation, freeNode, formatFiles, freeShownByDefault, formatPercent, formatSize, listColors, pageQuery, pageTitle, ringSegments,
 } from './ring-math.js';
 
 const dir = (n, s, c) => ({ n, s, f: 1, c });
@@ -98,4 +98,20 @@ test('Erklärung neben dem Ring', () => {
   const plain = explanation(dir('A', 1, []), false, false);
   assert.doesNotMatch(plain, /Gestrichelt|Grau/);
   assert.match(explanation(dir('A', 1, [{ n: 'P', s: 1, c: [{ n: 'Rest', s: 1, info: 'x' }] }]), true, false), /Grau/);
+});
+
+test('Ist fast alles frei, wird der freie Platz zunächst ausgeblendet', () => {
+  assert.equal(freeShownByDefault(21, 620), false);
+  assert.equal(freeShownByDefault(0, 620), false);
+  assert.equal(freeShownByDefault(50, 950), true);
+  assert.equal(freeShownByDefault(600, 400), true);
+  assert.equal(freeShownByDefault(0, 0), true);
+  assert.match(explanation(dir('A', 1, []), true, false, true), /Fast alles ist frei; der freie Platz ist deshalb ausgeblendet/);
+});
+
+test('Ordner bekommen nie die Farbe der Dateien direkt daneben', () => {
+  const tree = dir('P', 3, [dir('a', 1), dir('b', 1), { n: 'f', s: 1, f: 1, file: true }]);
+  const colors = ringSegments(tree, { base: 'farbe0' }).map((s) => s.color);
+  assert.deepEqual(colors, ['farbe1', 'farbe2', 'farbe0 datei']);
+  assert.deepEqual(listColors(tree.c, 'farbe0'), ['farbe1', 'farbe2', 'farbe0 datei']);
 });

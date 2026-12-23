@@ -9,6 +9,22 @@ export const FREE_NAME = 'Frei';
 
 export const isFolder = (node) => !node.file && !node.agg && !node.free;
 
+// Ist weniger als dieser Anteil belegt, wäre neben dem freien Platz vom
+// Inhalt kaum etwas zu sehen.
+const MIN_USED_SHARE = 0.05;
+
+export function freeShownByDefault(used, free) {
+  return !(free > 0) || used / (used + free) >= MIN_USED_SHARE;
+}
+
+// Farben der Ordner nebeneinander, der Reihe nach. Die Farbe der Platte
+// bleibt ihren Dateien direkt daneben vorbehalten.
+function folderColors(base) {
+  const names = Array.from({ length: COLOR_COUNT }, (_, i) => `farbe${i}`).filter((name) => name !== base);
+  let next = 0;
+  return () => names[next++ % names.length];
+}
+
 // Ordner tragen die kräftige Farbe, ihre Dateien und Zusammengefasstes einen
 // hellen Ton davon (Klasse „datei“). „(nicht zuordenbar)“ (mit Erklärung)
 // bleibt grau.
@@ -32,7 +48,7 @@ export function ringSegments(tree, { base = 'grau', free = 0, freeInfo } = {}) {
   const total = tree.s + free;
   if (!(total > 0)) return segments;
   const perByte = 360 / total;
-  let folders = 0;
+  const nextColor = folderColors(base);
 
   const walk = (node, start, level, parentColor, path) => {
     let angle = start;
@@ -41,7 +57,7 @@ export function ringSegments(tree, { base = 'grau', free = 0, freeInfo } = {}) {
       const sweep = child.s * perByte;
       const folder = isFolder(child);
       let own = parentColor;
-      if (folder && level === 1) own = child.farbe ?? `farbe${folders++ % COLOR_COUNT}`;
+      if (folder && level === 1) own = child.farbe ?? nextColor();
       const color = colorOf(child, own, parentColor);
       if (sweep < MIN_DEGREES) {
         small.count++;
@@ -75,16 +91,16 @@ export function ringSegments(tree, { base = 'grau', free = 0, freeInfo } = {}) {
 
 // listColors gibt den Einträgen der Liste dieselben Farben wie dem inneren Ring.
 export function listColors(children, base = 'grau') {
-  let folders = 0;
+  const nextColor = folderColors(base);
   return children.map((c) => {
     if (c.free) return 'frei';
-    const own = isFolder(c) ? c.farbe ?? `farbe${folders++ % COLOR_COUNT}` : base;
+    const own = isFolder(c) ? c.farbe ?? nextColor() : base;
     return colorOf(c, own, base);
   });
 }
 
 // explanation sagt neben dem Ring, was die Ringe und Farben bedeuten.
-export function explanation(tree, allDisks, showsFree) {
+export function explanation(tree, allDisks, showsFree, autoHidden = false) {
   const rings = allDisks
     ? 'Innen stehen die Platten, weiter außen ihre Ordner und was darin liegt.'
     : 'Innen steht, was direkt hier liegt, weiter außen, was in diesen Ordnern steckt.';
@@ -93,6 +109,7 @@ export function explanation(tree, allDisks, showsFree) {
     sentences.push('Grau: belegt, aber nicht zuzuordnen.');
   }
   if (showsFree) sentences.push('Gestrichelt: freier Platz.');
+  if (autoHidden) sentences.push('Fast alles ist frei; der freie Platz ist deshalb ausgeblendet.');
   return sentences.join(' ');
 }
 
