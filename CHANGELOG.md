@@ -8,6 +8,7 @@ Hier steht pro Version, was neu ist, was behoben wurde und was sich geändert ha
 
 - Neue Seite „Größte Dateien und Ordner“ (Verweis auf der Startseite): die 100 größten Dateien und Ordner aller Platten oder einer Platte, sortierbar und nach dem Namen durchsuchbar, mit „Im Finder öffnen“ und „In der Grafik zeigen“.
 - „Im Finder öffnen“: Jeder Ordner lässt sich aus der Liste oder über die Ringgrafik direkt im Finder auf dem Mac öffnen (bei Dateien der Ordner, in dem sie liegen). „Pfad kopieren“ legt als Ausweg den Pfad auf dem Server in die Zwischenablage. Voraussetzung sind die Einstellungen `FREIGABEN` und `SERVERPFADE`.
+- Auch gesperrte Ordner werden jetzt mitgezählt. Das Programm darf sie nur lesen, ändern kann es weiterhin nichts. Ihre Namen sieht jeder im Heimnetz, der die Seite öffnet. Dafür muss die App mit der neuen Startbeschreibung neu eingerichtet werden.
 
 ### Behoben
 
