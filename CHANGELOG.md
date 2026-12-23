@@ -4,6 +4,10 @@ Hier steht pro Version, was neu ist, was behoben wurde und was sich geändert ha
 
 ## Noch nicht freigegeben
 
+### Neu
+
+- „Im Finder öffnen“: Jeder Ordner lässt sich aus der Liste oder über die Ringgrafik direkt im Finder auf dem Mac öffnen (bei Dateien der Ordner, in dem sie liegen). „Pfad kopieren“ legt als Ausweg den Pfad auf dem Server in die Zwischenablage. Voraussetzung sind die Einstellungen `FREIGABEN` und `SERVERPFADE`.
+
 ## v0.1.0 – 23.12.2026
 
 Erste freigegebene Version dieses Projekts, für den echten Betrieb.

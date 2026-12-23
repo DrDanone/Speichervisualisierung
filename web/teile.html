@@ -23,9 +23,17 @@
     <div class="ring-column">
       <svg class="ring" id="ring" viewBox="-200 -200 400 400" role="group" aria-label="Ringgrafik; dieselben Ordner stehen in der Liste daneben"></svg>
       <p class="detail" id="detail" aria-live="polite"></p>
+      <div class="actions centered" id="chosen" hidden></div>
       <p class="hint explain" id="explain"></p>
       <label class="toggle"><input type="checkbox" id="show-free" checked> Freien Platz im Ring zeigen</label>
     </div>
-    <ul class="entries" id="entries"></ul>
+    <div class="list-column">
+      <div class="actions" id="here" hidden></div>
+      <details class="help">
+        <summary>So geht „Im Finder öffnen“</summary>
+        <p>Der Finder fragt beim ersten Mal nach dem Server-Kennwort. Ist die Freigabe schon verbunden, öffnet sich der Ordner direkt. Gelöscht wird nur im Finder, nicht in dieser App.</p>
+      </details>
+      <ul class="entries" id="entries"></ul>
+    </div>
   </div>
 </section>{{end}}

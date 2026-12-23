@@ -66,7 +66,7 @@ export function ringSegments(tree, { base = 'grau', free = 0, freeInfo } = {}) {
         continue;
       }
       const childPath = [...path, child.k ?? child.n];
-      segments.push({ node: child, level, start: angle, end: angle + sweep, color, folder, path: childPath });
+      segments.push({ node: child, parent: node, level, start: angle, end: angle + sweep, color, folder, path: childPath });
       if (level < LEVELS) walk(child, angle, level + 1, own, childPath);
       angle += sweep;
     }
@@ -98,6 +98,20 @@ export function listColors(children, base = 'grau') {
     return colorOf(c, own, base);
   });
 }
+
+// folderTarget sagt, welchen Ordner die Knöpfe zu einem Abschnitt meinen: bei
+// einem Ordner ihn selbst, bei einer Datei den, in dem sie liegt. Freier Platz
+// und Zusammengefasstes sind kein Ordner.
+export function folderTarget(node, parent) {
+  if (isFolder(node)) return { folder: node, label: `„${node.n}“` };
+  if (node.file && !node.agg && parent) return { folder: parent, label: `Ordner von „${node.n}“` };
+  return null;
+}
+
+export const NO_SHARE = 'Für diesen Ordner gibt es keine Netzwerkfreigabe.';
+
+// finderHref lässt nur smb://-Adressen zum Link werden.
+export const finderHref = (folder) => (folder.finder?.startsWith('smb://') ? folder.finder : null);
 
 // explanation sagt neben dem Ring, was die Ringe und Farben bedeuten.
 export function explanation(tree, allDisks, showsFree, autoHidden = false) {

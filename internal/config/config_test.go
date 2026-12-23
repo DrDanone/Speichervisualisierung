@@ -206,3 +206,19 @@ func TestParseDisksLehntNamenAlleAb(t *testing.T) {
 		t.Errorf("Platten %v, Fehler %v", disks, err)
 	}
 }
+
+func TestParseServerPaths(t *testing.T) {
+	paths, err := ParseServerPaths("/platten/a/=/media/A;")
+	if err != nil || paths["/platten/a"] != "/media/A" {
+		t.Errorf("%v, %v", paths, err)
+	}
+	for _, value := range []string{"/platten/a", "platten=/media/A", "/platten/a=media"} {
+		if got, err := ParseServerPaths(value); err == nil || len(got) != 0 {
+			t.Errorf("%q: %v, %v", value, got, err)
+		}
+	}
+	cfg, _ := Load(func(name string) string { return map[string]string{"SERVERPFADE": "/a=/b"}[name] })
+	if cfg.ServerPaths["/a"] != "/b" {
+		t.Errorf("Load: %v", cfg.ServerPaths)
+	}
+}

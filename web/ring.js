@@ -1,9 +1,8 @@
 // Ringgrafik und Liste einer Platte oder aller Platten. Die Daten kommen von
 // /api/baum. Namen werden nur als Text eingesetzt (textContent), nie als HTML.
 import {
-  arcPath, describeEntry, explanation, formatPercent, formatSize, freeNode, freeShownByDefault, isFolder,
-  listColors,
-  pageQuery, pageTitle, ringSegments,
+  arcPath, describeEntry, explanation, finderHref, folderTarget, formatPercent, formatSize, freeNode,
+  freeShownByDefault, isFolder, listColors, NO_SHARE, pageQuery, pageTitle, ringSegments,
 } from './ring-math.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
@@ -19,6 +18,8 @@ const detail = document.getElementById('detail');
 const entries = document.getElementById('entries');
 const explain = document.getElementById('explain');
 const freeToggle = document.getElementById('show-free');
+const here = document.getElementById('here'); // Knöpfe zum Ordner in der Mitte
+const chosen = document.getElementById('chosen'); // Knöpfe zum angeklickten Abschnitt
 
 let view = null; // die angezeigte Antwort
 let request = 0; // nur die Antwort auf die neueste Anfrage zählt
@@ -53,6 +54,58 @@ function link(path, text) {
     open(path);
   });
   return a;
+}
+
+// copyText legt den Text in die Zwischenablage. navigator.clipboard gibt es nur
+// bei https; die App läuft im Heimnetz ohne, deshalb der zweite Weg.
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    const focused = document.activeElement;
+    const field = element('textarea', { class: 'offscreen', readonly: '' });
+    field.value = text;
+    document.body.append(field);
+    field.select();
+    const copied = document.execCommand('copy');
+    field.remove();
+    focused?.focus({ preventScroll: true });
+    return copied;
+  }
+}
+
+function copyButton(path) {
+  const button = element('button', { type: 'button', class: 'small', title: path }, 'Pfad kopieren');
+  button.addEventListener('click', async () => {
+    const copied = await copyText(path);
+    // Klappt beides nicht, steht der Pfad zum Markieren da.
+    button.textContent = copied ? 'Kopiert' : path;
+    if (copied) setTimeout(() => { button.textContent = 'Pfad kopieren'; }, 2000);
+  });
+  return button;
+}
+
+// folderButtons sind „Im Finder öffnen“ und „Pfad kopieren“ zu einem Ordner,
+// soweit die Einstellungen etwas dazu nennen.
+function folderButtons(folder) {
+  const buttons = [];
+  const href = finderHref(folder);
+  if (href) buttons.push(element('a', { href, class: 'button small' }, 'Im Finder öffnen'));
+  if (folder.serverpfad) buttons.push(copyButton(folder.serverpfad));
+  return buttons;
+}
+
+// showActions füllt die Knopfzeile; ohne Ordner verschwindet sie.
+function showActions(box, target) {
+  box.hidden = !target;
+  if (!target) {
+    box.replaceChildren();
+    return;
+  }
+  const buttons = folderButtons(target.folder);
+  if (!finderHref(target.folder)) buttons.push(element('span', { class: 'note' }, NO_SHARE));
+  box.replaceChildren(element('span', { class: 'actions-label' }, `${target.label}:`), ...buttons);
 }
 
 async function fetchTree(path) {
@@ -141,6 +194,7 @@ function drawRing() {
     path.addEventListener('pointerdown', (event) => { pointer = event.pointerType; });
     path.addEventListener('click', () => {
       detail.textContent = describe(segment.node);
+      showActions(chosen, folderTarget(segment.node, segment.parent));
       // Auf dem Handy zeigt das erste Antippen die Angaben, das zweite öffnet.
       const confirmed = pointer !== 'touch' || selected === path;
       selected?.classList.remove('selected');
@@ -183,6 +237,10 @@ function drawRing() {
   ring.replaceChildren(root, center);
 }
 
+// „Alle Platten“ selbst ist kein Ordner, alles darunter schon.
+const showHere = () => showActions(here, view.platte === 'alle' && view.pfad === ''
+  ? null : { folder: view.baum, label: `„${view.baum.n}“` });
+
 function drawList() {
   const children = [...(view.baum.c ?? [])];
   if (shownFree() > 0) children.push(freeNode(view.frei, view.freiInfo));
@@ -201,6 +259,12 @@ function drawList() {
     const share = whole() > 0 ? (node.s / whole()) * 100 : 0;
     bar.append(shape('rect', { class: colors[i], x: 0, y: 0, width: `${share.toFixed(3)}%`, height: '100%' }));
     item.append(head, bar);
+    const buttons = folder ? folderButtons(node) : [];
+    if (buttons.length > 0) {
+      const row = element('div', { class: 'actions' });
+      row.append(...buttons);
+      item.append(row);
+    }
     if (node.info) item.append(element('p', { class: 'note' }, node.info));
     return item;
   }));
@@ -212,6 +276,8 @@ function draw() {
   freeToggle.checked = freeChoice ?? byDefault;
   explain.textContent = explanation(view.baum, view.platte === 'alle' && view.pfad === '', shownFree() > 0,
     freeChoice === null && !byDefault);
+  showActions(chosen, null);
+  showHere();
   drawRing();
   drawList();
 }
