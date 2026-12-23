@@ -4,6 +4,10 @@ Hier steht pro Version, was neu ist, was behoben wurde und was sich geändert ha
 
 ## Noch nicht freigegeben
 
+### Behoben
+
+- ZimaOS lehnte die Startbeschreibung für den echten Betrieb beim Installieren ab. Die korrigierte Datei schützt die Platten weiterhin vor Änderungen und zählt nichts doppelt. Das Programm selbst ist unverändert.
+
 ## v0.1.0 – 23.12.2026
 
 Erste freigegebene Version dieses Projekts, für den echten Betrieb.
