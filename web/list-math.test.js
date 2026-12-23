@@ -16,17 +16,20 @@ test('Filter achtet nicht auf groß und klein, auch bei Umlauten', () => {
   assert.equal(visibleEntries([{ name: 'U\u0308bung' }], 'üb', 'groesse').length, 1);
 });
 
-test('Sortieren nach Größe und Datum, ohne Datum ans Ende', () => {
+test('Sortieren nach Größe und Datum, ohne Datum immer ans Ende', () => {
   assert.deepEqual(names(visibleEntries(entries, '', 'groesse')), ['Urlaub.mkv', 'Übung.mov', 'alt.zip']);
-  assert.deepEqual(names(visibleEntries(entries, '', 'geaendert')), ['Übung.mov', 'Urlaub.mkv', 'alt.zip']);
+  assert.deepEqual(names(visibleEntries(entries, '', 'neu')), ['Übung.mov', 'Urlaub.mkv', 'alt.zip']);
+  assert.deepEqual(names(visibleEntries(entries, '', 'alt')), ['Urlaub.mkv', 'Übung.mov', 'alt.zip']);
   assert.equal(entries[0].name, 'Urlaub.mkv', 'die geladene Liste bleibt unverändert');
 });
 
-test('Seitenadresse merkt sich Art und Platte', () => {
-  assert.deepEqual(readQuery(''), { art: 'dateien', platte: 'alle' });
-  assert.deepEqual(readQuery('?art=unsinn'), { art: 'dateien', platte: 'alle' });
-  const state = { art: 'ordner', platte: 'a' };
+test('Seitenadresse merkt sich Art, Platte, Sortierung und Suche', () => {
+  const start = { art: 'dateien', platte: 'alle', sortierung: 'groesse', suche: '' };
+  assert.deepEqual(readQuery(''), start);
+  assert.deepEqual(readQuery('?art=unsinn&sortierung=dateien'), start);
+  const state = { art: 'ordner', platte: 'a', sortierung: 'dateien', suche: 'A & B' };
   assert.deepEqual(readQuery(writeQuery(state)), state);
+  assert.equal(writeQuery(start), '?art=dateien&platte=alle');
 });
 
 test('Verweis in die Grafik kodiert den Ordner', () => {

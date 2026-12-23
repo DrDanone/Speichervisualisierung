@@ -9,6 +9,7 @@ const diskSelect = document.getElementById('disk');
 const orderSelect = document.getElementById('order');
 const filter = document.getElementById('filter');
 const explain = document.getElementById('explain');
+const stand = document.getElementById('stand');
 const notice = document.getElementById('notice');
 const head = document.getElementById('head');
 const rows = document.getElementById('rows');
@@ -33,7 +34,7 @@ function row(entry, columns) {
   if (!finderHref(entry)) actions.append(element('span', { class: 'note' }, NO_SHARE));
   first.append(actions);
   const lastText = state.art === 'ordner' ? formatCount(entry.dateien ?? 0) : entry.geaendertText ?? '–';
-  tr.append(first, cell(folder, entry.ordner || '–'), cell(disk, entry.plattenName),
+  tr.append(first, cell(folder, entry.ordner || 'direkt auf der Platte'), cell(disk, entry.plattenName),
     cell(size, formatSize(entry.groesse)), cell(last, lastText));
   return tr;
 }
@@ -47,21 +48,28 @@ function draw() {
   notice.textContent = [...hints, empty].filter(Boolean).join(' ');
 }
 
-// showControls stellt Reiter, Auswahl und Erklärung auf den Zustand ein.
-function showControls() {
+// Beim Wechsel der Art passt die Sortierung womöglich nicht mehr.
+const forKind = (art) => readQuery(writeQuery({ ...state, art }));
+
+function showTabs() {
   for (const art of Object.keys(KINDS)) {
     const tab = document.getElementById(`tab-${art}`);
-    tab.href = writeQuery({ ...state, art });
+    tab.href = writeQuery(forKind(art));
     if (art === state.art) tab.setAttribute('aria-current', 'page');
     else tab.removeAttribute('aria-current');
   }
+}
+
+// showControls stellt Reiter, Auswahl und Erklärung auf den Zustand ein.
+function showControls() {
+  showTabs();
   diskSelect.value = state.platte;
   // Eine Platte aus einem alten Lesezeichen gibt es vielleicht nicht mehr.
   if (diskSelect.selectedIndex < 0) diskSelect.value = state.platte = 'alle';
   const { orders, explain: text } = KINDS[state.art];
-  const chosen = orderSelect.value;
   orderSelect.replaceChildren(...orders.map(([value, label]) => element('option', { value }, label)));
-  orderSelect.value = orders.some(([value]) => value === chosen) ? chosen : 'groesse';
+  orderSelect.value = state.sortierung;
+  filter.value = state.suche;
   explain.textContent = text;
 }
 
@@ -70,6 +78,7 @@ async function load() {
   showControls();
   loaded = [];
   hints = [];
+  stand.textContent = '';
   rows.replaceChildren();
   notice.textContent = 'Wird geladen …';
   section.hidden = false;
@@ -83,6 +92,7 @@ async function load() {
     }
     loaded = body.eintraege;
     hints = body.hinweise ?? [];
+    stand.textContent = `Stand: ${body.stand}. Was du seitdem gelöscht hast, verschwindet erst nach dem nächsten Einlesen.`;
     draw();
   } catch {
     if (mine === request) notice.textContent = 'Der Server antwortet gerade nicht.';
@@ -95,16 +105,24 @@ function change(next) {
   load();
 }
 
+// Sortieren und Suchen laden nichts neu und sollen „Zurück“ nicht füllen.
+function refine(next) {
+  state = { ...state, ...next };
+  history.replaceState(null, '', writeQuery(state));
+  showTabs();
+  draw();
+}
+
 for (const art of Object.keys(KINDS)) {
   document.getElementById(`tab-${art}`).addEventListener('click', (event) => {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    change({ art });
+    change(forKind(art));
   });
 }
 diskSelect.addEventListener('change', () => change({ platte: diskSelect.value }));
-orderSelect.addEventListener('change', draw);
-filter.addEventListener('input', draw);
+orderSelect.addEventListener('change', () => refine({ sortierung: orderSelect.value }));
+filter.addEventListener('input', () => refine({ suche: filter.value }));
 window.addEventListener('popstate', () => {
   state = readQuery(location.search);
   load();

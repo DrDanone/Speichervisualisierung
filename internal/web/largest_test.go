@@ -104,3 +104,20 @@ func TestGroessteSeiteUndVerweis(t *testing.T) {
 		t.Error("ohne Daten fehlt der Hinweis")
 	}
 }
+
+func TestGroessteNenntStandUndFehlendePlatten(t *testing.T) {
+	a := treeDisk("a", 100, folder("A", 100, folder("x", 40)))
+	a.Finished = time.Date(2026, 3, 4, 4, 40, 0, 0, time.Local)
+	never := &scan.DiskResult{Name: "n", Label: "Neu", Error: scan.ErrorUnreachable}
+	handler := newTestServer(t, Options{Scanner: &fakeScanner{status: scan.Status{
+		Current: &scan.Result{Disks: []*scan.DiskResult{a, never}}}}})
+	for _, kind := range []string{"dateien", "ordner"} {
+		got := largestAnswer(t, handler, "/api/groesste?art="+kind)
+		if got.Stand != "04.03.2026, 04:40 Uhr" {
+			t.Errorf("%s: Stand %q", kind, got.Stand)
+		}
+		if len(got.Notes) != 1 || !strings.HasPrefix(got.Notes[0], "Neu fehlt") {
+			t.Errorf("%s: Hinweise %q", kind, got.Notes)
+		}
+	}
+}

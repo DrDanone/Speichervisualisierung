@@ -28,6 +28,7 @@ type largestDisk struct{ Name, Label string }
 type largestJSON struct {
 	Kind    string         `json:"art"`
 	Disk    string         `json:"platte"`
+	Stand   string         `json:"stand"` // wann die Liste eingelesen wurde
 	Notes   []string       `json:"hinweise,omitempty"`
 	Entries []largestEntry `json:"eintraege"`
 }
@@ -99,7 +100,9 @@ func (s *server) handleLargest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	out := largestJSON{Kind: kind, Disk: disk, Notes: staleNotes(&scan.Result{Disks: disks}), Entries: []largestEntry{}}
+	shown := &scan.Result{Disks: disks}
+	out := largestJSON{Kind: kind, Disk: disk, Stand: formatTime(lastStand(shown)),
+		Notes: append(staleNotes(shown), neverReadNotes(shown)...), Entries: []largestEntry{}}
 	if kind == artFiles {
 		for _, f := range scan.LargestFiles(disks, largestCount) {
 			folder := parentFolder(f.Path)
@@ -118,6 +121,18 @@ func (s *server) handleLargest(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	s.writeJSON(w, http.StatusOK, out)
+}
+
+// neverReadNotes nennt die Platten, die in der Liste fehlen, weil sie noch
+// nie eingelesen wurden.
+func neverReadNotes(res *scan.Result) []string {
+	var notes []string
+	for _, d := range res.Disks {
+		if d.SameAs == "" && !d.HasData() {
+			notes = append(notes, d.Label+" fehlt in der Liste: Die Platte wurde noch nie eingelesen.")
+		}
+	}
+	return notes
 }
 
 // parentFolder ist der Ordner über rel; leer für die Plattenwurzel.

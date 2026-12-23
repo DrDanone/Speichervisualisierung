@@ -29,9 +29,21 @@ func LargestFolders(tree *Node, n int) []FolderEntry {
 	if tree == nil {
 		return nil
 	}
-	var found []FolderEntry
+	if n <= 0 {
+		return nil
+	}
+	order := func(a, b FolderEntry) int {
+		return cmp.Or(cmp.Compare(b.Size, a.Size), cmp.Compare(a.Path, b.Path))
+	}
+	var found []FolderEntry // die bisher größten, höchstens n, sortiert
 	var walk func(node *Node, at string)
 	walk = func(node *Node, at string) {
+		// Kein Unterordner ist größer als sein Ordner: Ist schon dieser zu
+		// klein für die Liste, kann darunter nichts mehr hineinkommen. Ohne
+		// das dauert es bei Millionen Ordnern Sekunden.
+		if len(found) == n && node.Size < found[n-1].Size {
+			return
+		}
 		dominated := false
 		for _, c := range node.Children {
 			if c.IsFile || c.Agg {
@@ -40,14 +52,16 @@ func LargestFolders(tree *Node, n int) []FolderEntry {
 			dominated = dominated || c.Size > node.Size/2
 			walk(c, path.Join(at, c.Name))
 		}
-		if at != "" && !dominated {
-			found = append(found, FolderEntry{Path: at, Size: node.Size, Files: node.Files})
+		if at == "" || dominated {
+			return
 		}
+		entry := FolderEntry{Path: at, Size: node.Size, Files: node.Files}
+		i, _ := slices.BinarySearchFunc(found, entry, order)
+		found = slices.Insert(found, i, entry)
+		found = found[:min(len(found), n)]
 	}
 	walk(tree, "")
-	return largest(found, n, func(a, b FolderEntry) int {
-		return cmp.Or(cmp.Compare(b.Size, a.Size), cmp.Compare(a.Path, b.Path))
-	})
+	return found
 }
 
 // MergeFolders führt die Ordnerlisten mehrerer Platten zusammen.
