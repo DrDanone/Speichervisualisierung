@@ -9,7 +9,7 @@
 # Seiten, die der Start-Test abruft; jede muss ohne Anmeldung mit 200
 # antworten. Das Logo prüft der Start-Test immer zusätzlich.
 # shellcheck disable=SC2034
-PFADE="/ /alle /healthz /api/status /api/uebersicht"
+PFADE="/ /alle /groesste /healthz /api/status /api/uebersicht"
 
 # Eigene Prüfungen: pruefen.sh ruft zusatz_pruefen nach den allgemeinen
 # Prüfungen auf, solange der Container noch läuft (docs/Container.md,

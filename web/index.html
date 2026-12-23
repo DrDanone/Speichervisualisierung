@@ -36,7 +36,8 @@
         </ul>
       </section>
       {{end}}
-      {{if .Total}}<p><a href="/alle">Alle Platten als Ring ansehen</a></p>{{end}}
+      {{if .Total}}<p><a href="/alle">Alle Platten als Ring ansehen</a></p>
+      <p><a href="/groesste">Größte Dateien und Ordner</a></p>{{end}}
       {{if .Disks}}
       <ul class="disks">
         {{range .Disks}}<li>{{template "card" .}}</li>
