@@ -12,7 +12,7 @@ services:
     # Immer eine feste Version, nie „latest“: So ändert sich das Programm
     # nur, wenn Markus eine neue Version einträgt, und die Vorversion bleibt
     # als Rückweg auf dem Server.
-    image: ghcr.io/drdanone/speichervisualisierung:v0.1.0
+    image: ghcr.io/drdanone/speichervisualisierung:v0.2.0
     container_name: speichervisualisierung
     # Startet nach einem Neustart des Servers von selbst wieder.
     restart: unless-stopped

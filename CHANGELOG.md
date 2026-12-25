@@ -4,6 +4,8 @@ Hier steht pro Version, was neu ist, was behoben wurde und was sich geändert ha
 
 ## Noch nicht freigegeben
 
+## v0.2.0 – 25.12.2026
+
 ### Neu
 
 - Jede Platte zeigt ihre Vitaldaten: Anschlussart, Temperatur, Zustand, verbleibende Lebensdauer (nur bei SSDs) und Betriebsstunden, mit Hinweis, wenn die Platte Fehler meldet. Dafür muss einmal ein kleines Skript auf dem Server eingerichtet werden (mit Administrator-Passwort) und die App mit der neuen Startbeschreibung neu eingerichtet werden.
