@@ -12,7 +12,7 @@ Diese Beschreibung gilt für den neuesten Stand im Repo. Was davon schon in eine
 - **Ringgrafik zum Hineinklicken**, für alle Platten zusammen oder für eine: Ein Klick auf einen Ordner macht ihn zur Mitte, ein Klick in die Mitte führt zurück. Der freie Platz lässt sich mit anzeigen.
 - **Größte Dateien und Ordner:** die 100 größten, für alle Platten oder eine, sortierbar und nach Namen durchsuchbar.
 - **Verlauf:** Belegung über 30 Tage, 90 Tage oder 1 Jahr, die am stärksten gewachsenen und geschrumpften Ordner und eine Schätzung, wann der Server voll ist (ab 14 Tagen Daten).
-- **Zustand der Platten:** Anschlussart, Temperatur, Zustand, Betriebsstunden und bei SSDs die verbleibende Lebensdauer. Dafür braucht es ein [kleines Zusatzskript](#messwerte-der-platten).
+- **Zustand der Platten:** Anschlussart, Temperatur, Zustand, Betriebsstunden und bei SSDs die verbleibende Lebensdauer. Für die meisten dieser Werte braucht es ein [kleines Zusatzskript](#messwerte-der-platten).
 - **„Im Finder öffnen“** und **„Pfad kopieren“** zu den Ordnern, wenn die passenden [Einstellungen](#einstellungen) gesetzt sind.
 
 Eingelesen wird jede Nacht von selbst und auf Knopfdruck („Jetzt neu einlesen“). War der Server zur geplanten Zeit aus, wird das beim nächsten Start nachgeholt. Die Seite zeigt immer den letzten fertigen Stand und von wann er ist. Größen sind wie im Finder und in ZimaOS gerechnet (1 TB = 1000 GB).
@@ -68,6 +68,7 @@ gofmt -l .
 go vet ./...
 
 # Auf dem eigenen Rechner starten, danach http://localhost:8080
+# Beide Ordner müssen schon vorhanden sein.
 PLATTEN="test=Test=/pfad/zu/einem/ordner" DATEN_ORDNER=/pfad/fuer/ergebnisse go run ./cmd/speicher
 
 # Container bauen und Start-Test (braucht Docker)
