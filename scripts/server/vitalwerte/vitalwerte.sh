@@ -1,7 +1,7 @@
 #!/bin/sh
 # Liest die Messwerte aller Platten mit smartctl und legt je Platte eine Datei
 # <gerät>.json ab, die die App nur liest. Läuft auf dem Server als
-# Administrator, alle fünf Minuten (einrichten.sh). Es liest die Platten nur;
+# Administrator, alle 30 Minuten (einrichten.sh). Es liest die Platten nur;
 # geschrieben wird ausschließlich in den Zielordner.
 #   sh vitalwerte.sh [Zielordner]
 set -eu
@@ -10,6 +10,7 @@ ZIEL="${1:-/var/lib/speicher-vitalwerte}"
 # Für die Tests (vitalwerte.test.sh) änderbar.
 SYS_BLOCK="${VITAL_SYS_BLOCK:-/sys/block}"
 SMARTCTL="${VITAL_SMARTCTL:-smartctl}"
+ZEITGRENZE="${VITAL_ZEITGRENZE:-30}"
 
 # Als Administrator nie in einen untergeschobenen Verweis schreiben.
 if [ -L "$ZIEL" ]; then
@@ -20,15 +21,29 @@ mkdir -p "$ZIEL"
 chmod 755 "$ZIEL"
 
 # Liest ein Gerät; weitere Angaben (zum Beispiel -d sat) gehen an smartctl.
-# -n standby: Eine ruhende Platte wird nicht geweckt.
+# -n standby: Eine ruhende Platte wird nicht geweckt. Ohne -i kommen keine
+# Kennungen der Platte (Seriennummer und Ähnliches) in die Ausgabe. timeout:
+# Eine Platte, die nicht antwortet, hält die Messung der anderen nicht auf.
 lesen() {
     geraet="$1"
     shift
-    "$SMARTCTL" -j -n standby -i -H -A "$@" "/dev/$geraet" 2> /dev/null || true
+    timeout -k 5 "$ZEITGRENZE" "$SMARTCTL" -j -n standby -H -A "$@" "/dev/$geraet" 2> /dev/null || true
 }
 
 hat_werte() {
     printf '%s' "$1" | grep -Eq '"(temperature|smart_status)"'
+}
+
+ruht() {
+    printf '%s' "$1" | grep -Eq 'Device is in (SLEEP|STANDBY)'
+}
+
+# Legt den Inhalt in einem Schritt ab, damit die App nie halbe Dateien sieht.
+ablegen() {
+    neu=$(mktemp "$ZIEL/.neu.XXXXXX")
+    printf '%s\n' "$2" > "$neu"
+    chmod 644 "$neu"
+    mv -f "$neu" "$ZIEL/$1.json"
 }
 
 vorhanden=" "
@@ -40,30 +55,25 @@ for pfad in "$SYS_BLOCK"/*; do
     esac
     vorhanden="$vorhanden$name "
 
-    # Manche USB-Gehäuse brauchen die Angabe, wie man durch sie hindurchfragt.
+    # Nur die automatische Erkennung und der übliche Weg durch USB-Gehäuse
+    # (sat). Herstellereigene Befehle werden nie auf Verdacht ausprobiert.
+    ausgabe=$(lesen "$name")
     case "$name" in
-        nvme*) arten="auto" ;;
-        *) arten="auto sat sntrealtek sntasmedia sntjmicron" ;;
+        sd*)
+            if ! hat_werte "$ausgabe" && ! ruht "$ausgabe"; then
+                ausgabe=$(lesen "$name" -d sat)
+            fi
+            ;;
     esac
-    ausgabe=""
-    for art in $arten; do
-        if [ "$art" = auto ]; then
-            ausgabe=$(lesen "$name")
-        else
-            ausgabe=$(lesen "$name" -d "$art")
-        fi
-        if hat_werte "$ausgabe" || printf '%s' "$ausgabe" | grep -q 'STANDBY'; then
-            break
-        fi
-    done
-    # Ruht die Platte oder gibt sie nichts her, bleibt die letzte Messung.
-    hat_werte "$ausgabe" || continue
 
-    neu=$(mktemp "$ZIEL/.neu.XXXXXX")
-    # Die Seriennummer braucht niemand.
-    printf '%s\n' "$ausgabe" | sed 's/\("serial_number": *\)"[^"]*"/\1""/' > "$neu"
-    chmod 644 "$neu"
-    mv -f "$neu" "$ZIEL/$name.json"
+    if hat_werte "$ausgabe"; then
+        ablegen "$name" "$ausgabe"
+    elif ! ruht "$ausgabe" && [ -e "$ZIEL/$name.json" ]; then
+        # Hat früher geantwortet und jetzt nicht mehr: Alte Werte dürfen nicht
+        # als „gesund“ stehen bleiben.
+        ablegen "$name" '{"messung_gescheitert": true}'
+    fi
+    # Eine ruhende Platte behält ihre letzte Messung.
 done
 
 # Messungen abgezogener Platten entfernen.

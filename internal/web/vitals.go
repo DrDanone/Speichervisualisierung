@@ -15,8 +15,8 @@ type fact struct{ Name, Value string }
 const (
 	// Ab dieser verbrauchten Lebensdauer weist die Karte darauf hin.
 	wearWarnPercent = 90
-	// Das Skript misst alle fünf Minuten; ältere Werte bekommen ihre Zeit dazu.
-	vitalsFresh = 30 * time.Minute
+	// Das Skript misst alle 30 Minuten; ältere Werte bekommen ihre Zeit dazu.
+	vitalsFresh = 75 * time.Minute
 )
 
 // addVitals ergänzt die Karten um die Vitaldaten ihrer Platten.
@@ -58,11 +58,27 @@ func fillVitals(card *diskCard, v vitals.Info, now time.Time) {
 	}
 	if v.Healthy != nil {
 		if *v.Healthy {
-			add("Zustand", "gesund")
+			// „gesund“ neben unlesbaren Stellen würde beruhigen, wo es
+			// nichts zu beruhigen gibt.
+			if v.Pending > 0 {
+				add("Zustand", "meldet keinen Ausfall")
+			} else {
+				add("Zustand", "gesund")
+			}
 		} else {
 			add("Zustand", "fehlerhaft")
 			card.HealthAlert = "Die Platte meldet selbst einen Fehler. Daten bald sichern und die Platte prüfen."
 		}
+	}
+	switch {
+	case card.HealthAlert != "":
+	case v.Failed:
+		card.HealthAlert = "Die Platte hat bei der letzten Messung nicht geantwortet. Bleibt das so: Daten sichern und die Platte prüfen."
+	case v.Pending > 0:
+		card.HealthAlert = "Ein Teil der Platte lässt sich nicht lesen. Daten sichern und die Platte beobachten."
+	}
+	if v.Measured.IsZero() && !v.Failed {
+		card.HealthNotes = append(card.HealthNotes, "Keine Messwerte: Die Platte ruht, gibt keine Auskunft oder die Messung läuft nicht.")
 	}
 	if v.WearPercent != nil {
 		add("Lebensdauer", fmt.Sprintf("noch %d %%", max(0, 100-*v.WearPercent)))

@@ -27,18 +27,26 @@ fi
 
 if [ "${1:-}" = entfernen ]; then
     "$SYSTEMCTL" disable --now "$NAME.timer" 2> /dev/null || true
+    # Auch eine gerade laufende Messung beenden, sonst legte sie noch etwas ab.
+    "$SYSTEMCTL" stop "$NAME.service" 2> /dev/null || true
     rm -f "${EINHEITEN:?}/${NAME:?}.service" "${EINHEITEN:?}/${NAME:?}.timer"
     "$SYSTEMCTL" daemon-reload
     rm -f "${SKRIPTORDNER:?}/vitalwerte.sh"
     rmdir "${SKRIPTORDNER:?}" 2> /dev/null || true
-    rm -f "${WERTE:?}"/*.json
+    rm -f "${WERTE:?}"/*.json "${WERTE:?}"/.neu.*
     echo "Entfernt. Die App zeigt nur noch, was sie selbst sehen kann."
+    echo "Der leere Ordner /var/lib/$NAME bleibt, weil die App ihn eingebunden hat."
     exit 0
 fi
 
 SMARTCTL="$(command -v "${VITAL_SMARTCTL:-smartctl}" || true)"
 if [ -z "$SMARTCTL" ]; then
     echo "FEHLER: smartctl ist auf diesem Server nicht vorhanden. Nichts wurde geändert."
+    exit 1
+fi
+
+if ! command -v timeout > /dev/null; then
+    echo "FEHLER: Der Befehl timeout fehlt auf diesem Server. Nichts wurde geändert."
     exit 1
 fi
 
@@ -55,6 +63,8 @@ Description=Messwerte der Festplatten für die App Speicher ablegen
 
 [Service]
 Type=oneshot
+# Auch wenn alles hängt, endet der Lauf, und der Zeitplan startet neu.
+TimeoutStartSec=6min
 ExecStart=/bin/sh /etc/speicher-vitalwerte/vitalwerte.sh
 # So wenig wie möglich: nur die Rechte zum Fragen der Platten, kein Netz,
 # Schreiben nur in den Ordner der Messwerte.
@@ -70,11 +80,13 @@ EINHEIT
 
 cat > "$EINHEITEN/$NAME.timer" <<EINHEIT
 [Unit]
-Description=Messwerte der Festplatten alle fünf Minuten
+Description=Messwerte der Festplatten alle 30 Minuten
 
 [Timer]
 OnBootSec=30s
-OnUnitActiveSec=5min
+# Ab dem Ende des letzten Laufs, auch wenn er gescheitert ist. Selten, damit
+# die Platten einschlafen können.
+OnUnitInactiveSec=30min
 
 [Install]
 WantedBy=timers.target

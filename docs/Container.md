@@ -207,19 +207,23 @@ Die App darf die Platten nicht selbst fragen; dazu bräuchte sie Zugriff auf die
 
 | Teil | Wo | Was |
 |---|---|---|
-| `scripts/server/vitalwerte/vitalwerte.sh` | auf dem Server unter `/etc/speicher-vitalwerte/`, nur vom Administrator änderbar | fragt jede Platte mit `smartctl` (nur lesend, ruhende Platten werden nicht geweckt) und schreibt je Platte `<gerät>.json` nach `/var/lib/speicher-vitalwerte`, ohne Seriennummer |
-| systemd-Dienst und Zeitgeber `speicher-vitalwerte` | `/etc/systemd/system/` | alle fünf Minuten; ohne Netz, nur die Rechte zum Fragen der Platten |
+| `scripts/server/vitalwerte/vitalwerte.sh` | auf dem Server unter `/etc/speicher-vitalwerte/`, nur vom Administrator änderbar | fragt jede Platte mit `smartctl` (nur automatische Erkennung und `-d sat`, nur lesend, ruhende Platten werden möglichst nicht geweckt, höchstens 30 Sekunden je Abfrage) und schreibt je Platte `<gerät>.json` nach `/var/lib/speicher-vitalwerte`, ohne Kennungen der Platte. Antwortet eine Platte nicht mehr, steht das statt der alten Werte in der Datei |
+| systemd-Dienst und Zeitgeber `speicher-vitalwerte` | `/etc/systemd/system/` | alle 30 Minuten; ohne Netz, nur die Rechte zum Fragen der Platten |
 | Einbindung `/vitalwerte` | beide Startbeschreibungen | derselbe Ordner für die App, schreibgeschützt |
 
 `/var` liegt bei ZimaOS im Arbeitsspeicher: Nach einem Neustart ist der Ordner leer, bis das Skript wieder gelaufen ist.
 
-**Einrichten** (einmal pro Server, für Testfassung und echten Betrieb gemeinsam): Claude kopiert den Ordner `scripts/server/vitalwerte/` in den Datenordner der Testfassung, Markus führt dort aus:
+**Einrichten** (einmal pro Server, für Testfassung und echten Betrieb gemeinsam): Claude kopiert `einrichten.sh` und `vitalwerte.sh` in den Ordner `vitalwerte` im Datenordner der Testfassung und gibt Markus den fertigen Befehl mit den Prüfsummen aus dem Repo (`sha256sum`). Markus führt ihn auf dem Server aus:
 
 ```bash
-sudo sh /DATA/AppData/speichervisualisierung-test/vitalwerte/einrichten.sh
+sudo sh -c 'd=$(mktemp -d) && cp /DATA/AppData/speichervisualisierung-test/vitalwerte/einrichten.sh /DATA/AppData/speichervisualisierung-test/vitalwerte/vitalwerte.sh "$d" && cd "$d" && printf "%s  einrichten.sh\n%s  vitalwerte.sh\n" <Prüfsumme 1> <Prüfsumme 2> | sha256sum -c && sh einrichten.sh'
 ```
 
-Direkt davor prüft Claude, dass die Dateien dort dem Stand aus dem Repo entsprechen (`sha256sum`), denn sie werden als Administrator ausgeführt. Mit `entfernen` am Ende nimmt derselbe Befehl alles wieder weg. Ändert sich `vitalwerte.sh`, muss Markus ihn noch einmal ausführen.
+Die Dateien werden zuerst in einen Ordner kopiert, den nur der Administrator ändern kann, dort verglichen und erst dann ausgeführt. Mit `sh einrichten.sh entfernen` am Ende nimmt derselbe Befehl alles wieder weg. Ändert sich `vitalwerte.sh`, muss Markus ihn noch einmal ausführen.
+
+**Nach einem ZimaOS-Update** nachsehen, ob die Karten noch Temperatur und Zustand zeigen. Steht dort „Keine Messwerte“, `einrichten.sh` erneut ausführen.
+
+Braucht eine Platte eine andere Angabe als `sat`, wird das Skript dafür angepasst; es probiert keine herstellereigenen Befehle auf Verdacht aus.
 
 Die Einstellung `VITALWERTE_ORDNER` (Standard `/vitalwerte`) muss normalerweise nicht gesetzt werden.
 

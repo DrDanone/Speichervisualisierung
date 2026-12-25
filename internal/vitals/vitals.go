@@ -40,10 +40,13 @@ type Info struct {
 	Pending     int64     // Sektoren, die sich nicht lesen ließen
 	MediaErrors int64     // Speicherfehler (NVMe)
 	Measured    time.Time // Zeitpunkt der Messwerte, null ohne Messwerte
+	Failed      bool      // die Platte hat früher geantwortet, zuletzt nicht
 }
 
 // Empty sagt, ob es nichts anzuzeigen gibt.
-func (i Info) Empty() bool { return i.Connection == "" && i.Temperature == nil && i.Measured.IsZero() }
+func (i Info) Empty() bool {
+	return i.Connection == "" && i.Temperature == nil && i.Measured.IsZero() && !i.Failed
+}
 
 // Reader liest die Vitaldaten. Die drei Orte sind einstellbar, damit sich der
 // Leser mit nachgebauten Ordnern testen lässt.
@@ -184,8 +187,10 @@ type report struct {
 	EnduranceUsed *struct {
 		Percent *int `json:"current_percent"`
 	} `json:"endurance_used"`
-	NVMe *struct {
-		MediaErrors int64 `json:"media_errors"`
+	Failed bool `json:"messung_gescheitert"`
+	NVMe   *struct {
+		PercentageUsed *int  `json:"percentage_used"`
+		MediaErrors    int64 `json:"media_errors"`
 	} `json:"nvme_smart_health_information_log"`
 	ATA *struct {
 		Table []struct {
@@ -221,6 +226,7 @@ func (r Reader) measurements(device string, info *Info) {
 	if json.Unmarshal(data, &rep) != nil {
 		return
 	}
+	info.Failed = rep.Failed
 	found := false
 	if rep.SmartStatus != nil && rep.SmartStatus.Passed != nil {
 		info.Healthy, found = rep.SmartStatus.Passed, true
@@ -236,6 +242,10 @@ func (r Reader) measurements(device string, info *Info) {
 	}
 	if rep.NVMe != nil {
 		info.MediaErrors = rep.NVMe.MediaErrors
+		// smartctl vor 7.5 kennt endurance_used nicht.
+		if info.WearPercent == nil && rep.NVMe.PercentageUsed != nil {
+			info.WearPercent, found = rep.NVMe.PercentageUsed, true
+		}
 	}
 	if rep.ATA != nil {
 		for _, a := range rep.ATA.Table {

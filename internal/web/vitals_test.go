@@ -72,3 +72,27 @@ func TestKarteOhneVitaldaten(t *testing.T) {
 		t.Error("leere Vitaldaten werden angezeigt")
 	}
 }
+
+func TestKarteBeiUnlesbarenStellen(t *testing.T) {
+	page := vitalsPage(t, vitals.Info{Healthy: ptr(true), Pending: 24,
+		Measured: time.Date(2026, 12, 23, 11, 58, 0, 0, time.UTC)}, "/platte/a")
+	for _, want := range []string{"<dd>meldet keinen Ausfall</dd>", "Daten sichern und die Platte beobachten"} {
+		if !strings.Contains(page, want) {
+			t.Errorf("%q fehlt", want)
+		}
+	}
+	if strings.Contains(page, "<dd>gesund</dd>") {
+		t.Error("„gesund“ trotz unlesbarer Stellen")
+	}
+}
+
+func TestKarteBeiGescheiterterUndFehlenderMessung(t *testing.T) {
+	failed := vitalsPage(t, vitals.Info{Connection: vitals.USB, Failed: true}, "/platte/a")
+	if !strings.Contains(failed, "nicht geantwortet") || strings.Contains(failed, "Keine Messwerte") {
+		t.Error("gescheiterte Messung falsch angezeigt")
+	}
+	missing := vitalsPage(t, vitals.Info{Connection: vitals.USB}, "/platte/a")
+	if !strings.Contains(missing, "Keine Messwerte") {
+		t.Error("Hinweis auf fehlende Messwerte fehlt")
+	}
+}

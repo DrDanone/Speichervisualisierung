@@ -133,3 +133,15 @@ func TestUnbekannteOderKaputteAngaben(t *testing.T) {
 		t.Errorf("Verweis: %+v", got)
 	}
 }
+
+func TestAelteresSmartctlUndGescheiterteMessung(t *testing.T) {
+	f := system(t)
+	f.write("werte/sdx.json", `{"nvme_smart_health_information_log": {"percentage_used": 12}}`)
+	if got := f.Read("/platten/usb"); got.WearPercent == nil || *got.WearPercent != 12 || got.Measured.IsZero() {
+		t.Errorf("Abnutzung ohne endurance_used: %+v", got)
+	}
+	f.write("werte/sdx.json", `{"messung_gescheitert": true}`)
+	if got := f.Read("/platten/usb"); !got.Failed || got.Healthy != nil || !got.Measured.IsZero() {
+		t.Errorf("gescheiterte Messung: %+v", got)
+	}
+}
