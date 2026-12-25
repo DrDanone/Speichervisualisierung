@@ -1,6 +1,6 @@
 # Container: Bau, Prüfung, Ablage und Start
 
-Stand: 16.11.2026 · Karte #2 · Status: gebaut, geprüft und als Testfassung auf dem Server gestartet; die Punkte zu ZimaOS in Abschnitt 9 klärt Karte #5
+Stand: 25.12.2026 · Status: in Betrieb, als Testfassung und als echter Betrieb (v0.1.0). Befunde vom Server stehen in Abschnitt 9
 
 Der Standardfall eines Projekts ist ein Docker-Container auf dem Heimserver. Diese Datei beschreibt, was die Vorlage dafür mitbringt und was pro Projekt anzupassen ist. Der Weg auf den Server und die Abläufe dort stehen in `docs/Serverzugang.md`.
 
@@ -139,16 +139,16 @@ cd scripts/server/testfassung && scp docker-compose.yml umstellen.sh heimserver:
 - Nichts aktualisiert sich von selbst. Die Karte läuft durch den normalen Ablauf (`CONTRIBUTING.md`, „Wartung und Pflege“).
 - Die Meldung lässt sich auch von Hand auslösen: in der Ansicht „Actions“ des Repos unter „Wartung“ mit „Run workflow“.
 
-## 9. Noch am Server zu bestätigen
+## 9. Am Server zu bestätigen
 
 Aus dem Chat ist der Server nicht erreichbar. Diese Punkte prüft Claude in Claude Code und trägt das Ergebnis hier ein:
 
 | Frage | Annahme | Befund |
 |---|---|---|
 | Welche Nummern hat der Benutzer von Markus (für `user:`)? | `1000:1000` | Nicht richtig: Benutzernummer 999 und Gruppe 1000. In beiden Startbeschreibungen steht jetzt `999:1000`. Bestätigt am 16.11.2026 |
-| Nimmt ZimaOS `docker-compose.zimaos.yml` beim Installieren als eigene App an (Aufbau des Blocks `x-casaos`, Vergleich mit einem anderen eigenen Programm auf dem Server)? | ja | Offen, wird in Karte #5 (Probeprojekt) geklärt: erst möglich, wenn Markus die Datei in ZimaOS installiert |
+| Nimmt ZimaOS `docker-compose.zimaos.yml` beim Installieren als eigene App an (Aufbau des Blocks `x-casaos`, Vergleich mit einem anderen eigenen Programm auf dem Server)? | ja | Ja, seit die Angabe `bind.recursive` entfernt ist (siehe unten): v0.1.0 ist am 23.12.2026 so installiert worden |
 | Kommt ZimaOS mit der Zugangsdaten-Datei unter festem Pfad (`env_file`) und mit `cap_drop` und `security_opt` zurecht? | ja | Ja: Die Testfassung eines anderen eigenen Programms ist mit genau diesen Angaben und einem `x-casaos`-Block per `casaos-cli app-management install` als App installiert. Der Container läuft als `999:1000`, ohne Sonderrechte, mit allen Angaben aus der `.env`, und hat eine Kachel. Bestätigt am 18.11.2026 |
-| Zeigt die Kachel das Logo, wenn es als SVG aus dem öffentlichen Repo kommt (`raw.githubusercontent.com/…/logo.svg`)? | ja | Offen, wird in Karte #5 (Probeprojekt) geklärt: erst möglich, wenn Markus die Datei in ZimaOS installiert |
+| Zeigt die Kachel das Logo, wenn es als SVG aus dem öffentlichen Repo kommt (`raw.githubusercontent.com/…/logo.svg`)? | ja | Noch nicht bestätigt |
 | Holt der Server ein öffentliches Bild aus der GitHub-Ablage ohne Anmeldung und startet die Testfassung? | ja | Ja: Das Bild `pr-10` wurde ohne Anmeldung geholt, der Container meldet „healthy“, Seite und `/logo.svg` antworten auf Port 9100. Bestätigt am 16.11.2026 |
 | Sind auch Ordner, die in einer Platte zusätzlich eingehängt sind, schreibgeschützt? Nachsehen mit `/proc/self/mountinfo` im laufenden Container | ja | **Nein.** Bei der von ZimaOS installierten App gilt `read_only` nur für die oberste Ebene (23.12.2026); ein Probe-Container mit Docker direkt war strenger und taugt dafür nicht. Die Angabe `bind.recursive` lehnt ZimaOS beim Installieren ab. Deshalb verdecken leere, schreibgeschützte Ordner (`tmpfs`) `/platten/zimaos-hd/.media` und `/platten/zimaos-hd/.docker`. Kommt irgendwo eine neue Untereinhängung dazu, ist sie beschreibbar: bei jeder „Version freigeben“ in mountinfo nachsehen. `casaos-cli app-management install --dry-run` taugt nicht zur Vorprüfung, es nimmt auch eine abgelehnte Datei an |
 | Sind die Platten im echten Container wirklich schreibgeschützt, auch `/platten/zimaos-hd/.media`? | ja | Bestanden am 23.12.2026 auf der obersten Ebene aller Platten (v0.1.0). Bei jeder „Version freigeben“ wiederholen: im echten Container `/speicher schreibprobe` für jede `/platten/…` ausführen. Sie muss überall „schreibgeschützt“ melden; `/platten/zimaos-hd/.media` und `/platten/zimaos-hd/.docker` sind dort leer. Auf `.docker` meldet die Probe wegen fehlender Rechte „beweist nichts“; dort zählt nur `/proc/self/mountinfo` (dort muss für den Pfad ein `tmpfs` mit `ro` stehen) |

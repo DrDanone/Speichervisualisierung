@@ -49,9 +49,9 @@ Einzurichten pro Projekt:
 |---|---|---|
 | 1. Backlog → Ready | Die Beschreibung nennt Ziel, Umfang und woran „fertig“ zu erkennen ist | Chat |
 | 2. Ready → In Progress | Claude legt einen eigenen Zweig an und programmiert. `main` wird nie direkt geändert | Chat |
-| 3. In Progress → In Review | Claude legt einen Pull Request als Entwurf an. Die Beschreibung nennt, was sich ändert, warum, wie Markus es testet und welches Issue dazugehört. Die automatische Prüfung läuft | Chat |
+| 3. In Progress → In Review | Claude legt einen Pull Request direkt als „Ready for review“ an, nicht als Entwurf. Die Beschreibung nennt, was sich ändert, warum, wie Markus es testet und welches Issue dazugehört. Die automatische Prüfung läuft | Chat |
 | 4. Review | Markus löst es mit „Code Review durchführen“ aus oder überspringt es bewusst. Das Review ist ein unabhängiger Durchgang in einer eigenen Unterhaltung nach den Prüflisten in Abschnitt 6 und in `SECURITY.md`. Die Befunde stehen als Kommentar am Pull Request. Mit Befunden geht die Karte zurück nach „Ready“, die Kommentare sind dann die Aufgabenbeschreibung. Ohne Befunde geht sie weiter | Chat |
-| 5. In Review → Ready Pull Request | Nur wenn die automatische Prüfung grün ist. Der Pull Request wird vom Entwurf zum fertigen Pull Request | Chat |
+| 5. In Review → Ready Pull Request | Nur wenn die automatische Prüfung grün ist | Chat |
 | 6. Testfassung | Claude stellt die Testfassung auf dem Server auf die Fassung `pr-<Nummer>` aus der GitHub-Ablage um und schreibt die Adresse in den Pull Request | Claude Code |
 | 7. Test und Zusammenführen | Markus testet nach den Schritten in der Beschreibung und führt den Pull Request selbst zusammen. Claude führt nie zusammen | Browser, GitHub |
 | 8. Done | Nach dem Zusammenführen wird das Issue geschlossen | von selbst |
