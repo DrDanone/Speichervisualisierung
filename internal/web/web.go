@@ -15,6 +15,7 @@ import (
 	"github.com/drdanone/speichervisualisierung/internal/config"
 	"github.com/drdanone/speichervisualisierung/internal/history"
 	"github.com/drdanone/speichervisualisierung/internal/scan"
+	"github.com/drdanone/speichervisualisierung/internal/vitals"
 	siteFiles "github.com/drdanone/speichervisualisierung/web"
 )
 
@@ -36,8 +37,10 @@ type Options struct {
 	Shares      map[string]string // Containerpfad -> smb://-Adresse
 	ServerPaths map[string]string // Containerpfad -> Ordner auf dem Server
 	Logger      *slog.Logger
-	NextScan    func() time.Time // freiwillig: nächstes Einlesen nach Zeitplan
-	Now         func() time.Time // Standard: time.Now
+	// Vitals liest die Vitaldaten der Platte unter einem Pfad; freiwillig.
+	Vitals   func(path string) vitals.Info
+	NextScan func() time.Time // freiwillig: nächstes Einlesen nach Zeitplan
+	Now      func() time.Time // Standard: time.Now
 	// History liest den Verlauf ab since (history.LoadSince); freiwillig.
 	History func(since time.Time) (entries []history.Entry, total, bad int, err error)
 }
@@ -126,6 +129,7 @@ func (s *server) handleIndex(w http.ResponseWriter, _ *http.Request) {
 		data.LastError = status.LastError
 		data.Total = totalView(status.Current)
 		data.Disks = diskCards(status.Current)
+		s.addVitals(data.Disks)
 	}
 	s.render(w, http.StatusOK, "index.html", data)
 }
@@ -135,6 +139,7 @@ func (s *server) handleDisk(w http.ResponseWriter, r *http.Request) {
 	var cards []diskCard
 	if s.opts.Scanner != nil {
 		cards = diskCards(s.opts.Scanner.Status().Current)
+		s.addVitals(cards)
 	}
 	for _, card := range cards {
 		if card.Name == r.PathValue("name") {

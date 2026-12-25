@@ -53,9 +53,19 @@ pruefe "kein Unterordner" fehlt "$tmp/fertig.yml" 'unterordner'
 pruefe "Platzhalter ersetzt" fehlt "$tmp/fertig.yml" '/media/Platte'
 pruefe "Systemplatte bleibt" enthaelt "$tmp/fertig.yml" 'source: /DATA'
 pruefe "Verdeckung bleibt" enthaelt "$tmp/fertig.yml" 'target: /platten/zimaos-hd/.media'
-# Jede Einbindung unter /platten ist schreibgeschützt.
-pruefe "alles schreibgeschützt" test \
-    "$(grep -c 'target: /platten/' "$tmp/fertig.yml")" -eq "$(grep -c '^ *read_only: true' "$tmp/fertig.yml")"
+# Jede einzelne Einbindung unter /platten ist schreibgeschützt. Kommentare
+# zählen nicht; die Datei hat auch andere schreibgeschützte Einbindungen.
+platten_schreibgeschuetzt() {
+    awk '
+        function auswerten() { if (platte) { n++; if (!ro) schlecht = 1 } platte = 0; ro = 0 }
+        /^ *#/ { next }
+        /^ *- type:/ { auswerten() }
+        /^ *target: \/platten\// { platte = 1 }
+        /^ *read_only: true/ { ro = 1 }
+        END { auswerten(); exit (schlecht || n == 0) }
+    ' "$1"
+}
+pruefe "alles schreibgeschützt" platten_schreibgeschuetzt "$tmp/fertig.yml"
 
 sh "$skript" --einstellungen server.test <"$tmp/mountinfo" >"$tmp/env" 2>/dev/null
 pruefe "PLATTEN" enthaelt "$tmp/env" \

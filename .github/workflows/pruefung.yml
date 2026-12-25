@@ -64,7 +64,7 @@ jobs:
       # shellcheck ist auf den GitHub-Rechnern vorinstalliert; die Skripte
       # müssen mit der Standard-Shell sh auskommen, weil der Server
       # möglicherweise keine bash hat.
-      - run: shellcheck --shell=sh scripts/server/*.sh scripts/server/testfassung/*.sh
+      - run: shellcheck --shell=sh scripts/server/*.sh scripts/server/testfassung/*.sh scripts/server/vitalwerte/*.sh
 
       - run: sh scripts/server/claude-zugang.test.sh
 
@@ -73,6 +73,8 @@ jobs:
       - run: sh scripts/server/testfassung/umstellen.test.sh
 
       - run: sh scripts/server/testfassung/testplatten.test.sh
+
+      - run: sh scripts/server/vitalwerte/vitalwerte.test.sh
 
       # erkunden.sh liest nur und muss auf jedem Linux ohne Abbruch durchlaufen.
       - run: sh scripts/server/erkunden.sh > /dev/null

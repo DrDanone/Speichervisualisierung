@@ -23,9 +23,11 @@ type Disk struct {
 type Config struct {
 	Port    int
 	DataDir string
-	Disks   []Disk
-	Shares  map[string]string // Containerpfad -> Finder-Adresse
-	ScanAt  string            // Uhrzeit "HH:MM"
+	// VitalsDir: Ordner mit den Messwerten der Platten (nur gelesen).
+	VitalsDir string
+	Disks     []Disk
+	Shares    map[string]string // Containerpfad -> Finder-Adresse
+	ScanAt    string            // Uhrzeit "HH:MM"
 	// ServerPaths: Containerpfad -> Ordner auf dem Server, für „Pfad kopieren“.
 	ServerPaths map[string]string
 	Location    *time.Location
@@ -37,6 +39,7 @@ type Config struct {
 const (
 	defaultPort    = 8080
 	defaultDataDir = "/daten"
+	defaultVitals  = "/vitalwerte"
 	defaultScanAt  = "03:00"
 	defaultZone    = "Europe/Berlin"
 	maxScanPauseMS = 1000
@@ -53,10 +56,11 @@ var (
 func Load(getenv func(string) string) (Config, error) {
 	var problems []error
 	cfg := Config{
-		Port:    defaultPort,
-		DataDir: defaultDataDir,
-		ScanAt:  defaultScanAt,
-		Shares:  map[string]string{},
+		Port:      defaultPort,
+		DataDir:   defaultDataDir,
+		VitalsDir: defaultVitals,
+		ScanAt:    defaultScanAt,
+		Shares:    map[string]string{},
 	}
 
 	if v := strings.TrimSpace(getenv("PORT")); v != "" {
@@ -73,6 +77,14 @@ func Load(getenv func(string) string) (Config, error) {
 			problems = append(problems, fmt.Errorf("DATEN_ORDNER „%s“ ist kein absoluter Pfad (er muss mit / beginnen); es gilt %s", v, defaultDataDir))
 		} else {
 			cfg.DataDir = path.Clean(v)
+		}
+	}
+
+	if v := strings.TrimSpace(getenv("VITALWERTE_ORDNER")); v != "" {
+		if !path.IsAbs(v) {
+			problems = append(problems, fmt.Errorf("VITALWERTE_ORDNER „%s“ ist kein absoluter Pfad (er muss mit / beginnen); es gilt %s", v, defaultVitals))
+		} else {
+			cfg.VitalsDir = path.Clean(v)
 		}
 	}
 

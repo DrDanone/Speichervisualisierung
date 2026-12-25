@@ -38,6 +38,15 @@ services:
       - type: bind
         source: /DATA/AppData/speichervisualisierung/daten
         target: /daten
+      # Messwerte der Platten (Temperatur, Lebensdauer), die ein Skript auf dem
+      # Server ablegt (scripts/server/vitalwerte/). Nur zum Lesen. Ohne das
+      # Skript bleibt der Ordner leer.
+      - type: bind
+        source: /var/lib/speicher-vitalwerte
+        target: /vitalwerte
+        read_only: true
+        bind:
+          create_host_path: true
       # Die Festplatten des Servers, alle nur zum Lesen (read_only): Das
       # Programm kann nichts ändern, löschen oder verschieben. Welche Platte
       # wo liegt, steht in docs/Spezifikation.md, Abschnitt 2. Ohne
