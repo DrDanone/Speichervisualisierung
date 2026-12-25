@@ -50,6 +50,24 @@ func TestStartbeschreibungFuerZimaOS(t *testing.T) {
 	}
 }
 
+// Das Repo ist öffentlich: Die Datei nennt keine echten Plattennamen, die
+// setzt erst scripts/server/startbeschreibung.sh ein.
+func TestStartbeschreibungNenntNurPlatzhalter(t *testing.T) {
+	raw, err := os.ReadFile("../../docker-compose.zimaos.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sources := regexp.MustCompile(`source: "?(/media/[^"\n]*)`).FindAllStringSubmatch(string(raw), -1)
+	if len(sources) == 0 {
+		t.Fatal("kein Platzhalter gefunden; passt der Test noch zur Datei?")
+	}
+	for _, s := range sources {
+		if !regexp.MustCompile(`^/media/Platte[0-9]+$`).MatchString(s[1]) {
+			t.Errorf("%q ist kein Platzhalter wie /media/Platte1", s[1])
+		}
+	}
+}
+
 // Alle Startbeschreibungen geben dem Programm genau ein zusätzliches Recht
 // (alles lesen) und nie Administratorrechte.
 func TestStartbeschreibungenVergebenNurDasLeserecht(t *testing.T) {

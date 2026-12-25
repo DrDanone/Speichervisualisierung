@@ -30,7 +30,7 @@ Nutzer: nur Markus.
 
 ### Festplatten (Erkundung am 18.12.2026)
 
-Das Repo ist öffentlich. Die echten Platten, ihre Größen, Einhängepunkte und Freigaben stehen deshalb **nicht** hier, sondern nur in der Einstellungsdatei `.env` auf dem Server (Einstellungen `PLATTEN` und `FREIGABEN`, Karte #4) und in der Startbeschreibung, die Markus in ZimaOS installiert. Die Tabelle zeigt den Aufbau an einem Beispiel:
+Das Repo ist öffentlich. Die echten Platten, ihre Größen, Einhängepunkte und Freigaben stehen deshalb **nicht** hier, sondern nur in der Einstellungsdatei `.env` auf dem Server (Einstellungen `PLATTEN` und `FREIGABEN`, Karte #4) und in der Startbeschreibung, die Markus in ZimaOS installiert; deren Platten setzt `scripts/server/startbeschreibung.sh` ein (`docs/Container.md`, Abschnitt 13). Die Tabelle zeigt den Aufbau an einem Beispiel:
 
 | Name für die Anzeige | Einhängepunkt auf dem Server | Pfad im Container | Freigabe für den Finder |
 |---|---|---|---|
