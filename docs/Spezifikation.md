@@ -30,7 +30,7 @@ Nutzer: nur Markus.
 
 ### Festplatten (Erkundung am 18.12.2026)
 
-Das Repo ist öffentlich. Die echten Platten, ihre Größen, Einhängepunkte und Freigaben stehen deshalb **nicht** hier, sondern nur in der Einstellungsdatei `.env` auf dem Server (Einstellungen `PLATTEN` und `FREIGABEN`, Karte #4) und in der Startbeschreibung, die Markus in ZimaOS installiert. Die Tabelle zeigt den Aufbau an einem Beispiel:
+Das Repo ist öffentlich. Die echten Platten, ihre Größen, Einhängepunkte und Freigaben stehen deshalb **nicht** hier, sondern nur in der Einstellungsdatei `.env` auf dem Server (Einstellungen `PLATTEN` und `FREIGABEN`, Karte #4) und in der Startbeschreibung, die Markus in ZimaOS installiert; deren Platten setzt `scripts/server/startbeschreibung.sh` ein (`docs/Container.md`, Abschnitt 13). Die Tabelle zeigt den Aufbau an einem Beispiel:
 
 | Name für die Anzeige | Einhängepunkt auf dem Server | Pfad im Container | Freigabe für den Finder |
 |---|---|---|---|
@@ -72,7 +72,7 @@ Befunde der Erkundung, die für das Programm wichtig sind:
 - **Gesperrte Ordner** (Entscheidung von Markus am 23.12.2026): Das Programm läuft als Benutzer von Markus (Nummer 999), darf aber zusätzlich alle Ordner und Dateien lesen, auch die des Administrators. Ihr Platz wird mitgezählt, und ihre Namen sieht jeder im Heimnetz, der die Seite öffnet. Ändern kann es dadurch nichts. Rechte auf dem Server werden nicht geändert. Weiterhin nicht aufgeschlüsselt wird, was auf der Systemplatte verdeckt ist (`.docker` und `.media`); deshalb bleibt dort eine Differenz zu dem, was ZimaOS als belegt anzeigt.
 - **Papierkörbe:** Auf jeder Platte liegt ein Ordner `.trash` (ZimaOS-Papierkorb). Er belegt Platz und wird deshalb mitgezählt; er erscheint als eigener Ordner `.trash`, so dass man sieht, wie viel der Papierkorb belegt (entschieden in Karte #5).
 - **Doppelt eingebundene Bereiche:** siehe Abschnitt 2, Tabelle „Festplatten“.
-- **Platten-Gesundheit** (Karte #12, Entscheidung von Markus am 23.12.2026): Jede Platte zeigt Anschlussart, Temperatur, Zustand, verbleibende Lebensdauer (nur SSDs) und Betriebsstunden. Das Programm selbst fragt die Platten nie und bekommt dafür keine neuen Rechte. Ein kleines Skript auf dem Server, das Markus einmal mit Administratorrechten einrichtet, legt die Werte als Dateien ab, die das Programm nur liest (`docs/Container.md`, Abschnitt 13). Ohne das Skript zeigt es nur, was ohne Rechte zu sehen ist.
+- **Platten-Gesundheit** (Karte #12, Entscheidung von Markus am 23.12.2026): Jede Platte zeigt Anschlussart, Temperatur, Zustand, verbleibende Lebensdauer (nur SSDs) und Betriebsstunden. Das Programm selbst fragt die Platten nie und bekommt dafür keine neuen Rechte. Ein kleines Skript auf dem Server, das Markus einmal mit Administratorrechten einrichtet, legt die Werte als Dateien ab, die das Programm nur liest (`docs/Container.md`, Abschnitt 14). Ohne das Skript zeigt es nur, was ohne Rechte zu sehen ist.
 - **Erlaubte Datenziele:** An diese Ziele darf das Programm Daten schicken (siehe `SECURITY.md`, „Datenfluss“):
   - keine. Das Programm schickt nichts nach außen, es zeigt seine Seite nur dem Browser, der sie aufruft.
 - **Nicht Teil des Projekts:** Löschen, Verschieben oder Aufräumen von Dateien; doppelte Dateien suchen; Warnungen per Nachricht oder E-Mail; Zugriff von außerhalb des Heimnetzes ohne Netbird.

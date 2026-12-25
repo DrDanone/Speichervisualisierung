@@ -11,7 +11,7 @@ Der Standardfall eines Projekts ist ein Docker-Container auf dem Heimserver. Die
 | `Dockerfile` | Bauanleitung für den Container: Stufe 1 baut das Go-Programm, Stufe 2 enthält nur das fertige Programm auf `busybox`. Die Fassung kommt als `--build-arg FASSUNG=…` vom Start-Test |
 | `cmd/`, `internal/`, `web/` | Das Go-Programm: Start, Einstellungen, Webserver; `web/` enthält die eingebetteten Dateien der Seite (Kopie des Logos in `web/logo.svg`) |
 | `logo.svg` | Logo-Platzhalter. Das eigentliche Logo entsteht im Abstimmungsgespräch und ersetzt die Datei |
-| `docker-compose.zimaos.yml` | Startbeschreibung für den echten Betrieb. Markus installiert sie in ZimaOS als eigene App; daraus entsteht die Kachel |
+| `docker-compose.zimaos.yml` | Startbeschreibung für den echten Betrieb, im Repo mit Platzhaltern für die Platten. Markus installiert die ausgefüllte Fassung (Abschnitt 13) in ZimaOS als eigene App; daraus entsteht die Kachel |
 | `docker-compose.test.yml` | Startbeschreibung für den Start-Test der automatischen Prüfung |
 | `scripts/server/testfassung/docker-compose.yml` | Startbeschreibung der Testfassung als feste App in ZimaOS, mit Kachel. Claude installiert sie einmal und stellt sie dann um (Abschnitt 7) |
 | `scripts/server/testfassung/testplatten.sh` | Legt einmalig auf dem Server die zwei Testplatten mit ausgedachten Dateien an (nur unterhalb des angegebenen Ordners); dazu `testplatten.test.sh` |
@@ -73,7 +73,7 @@ Die Vorlage selbst trägt den Kurznamen `projekt-vorlage` mit den Ports 8100 und
 
 - Abgelegt wird nur ein Bild, das den Start-Test bestanden hat.
 - Eine Fassung `latest` gibt es nicht. Im echten Betrieb steht immer eine feste Version; so ändert sich das Programm nur, wenn Markus eine neue einträgt, und die Vorversion bleibt als Rückweg auf dem Server.
-- Die Versionsnummer in `docker-compose.zimaos.yml` gilt für die erste Installation (`v0.1.0`). Spätere Versionen trägt Markus in den Einstellungen der App in ZimaOS ein; die Datei im Repo muss dafür nicht geändert werden. Wird die App einmal neu installiert, vorher die aktuelle Version eintragen.
+- Die Versionsnummer in `docker-compose.zimaos.yml` gilt für die erste Installation (`v0.1.0`). Spätere Versionen trägt Markus in den Einstellungen der App in ZimaOS ein; die Datei im Repo muss dafür nicht geändert werden. Wird die App einmal neu installiert, vorher die aktuelle Version eintragen und die Datei neu ausfüllen (Abschnitt 13).
 - **Einmal pro Projekt:** Nach dem ersten Pull Request stellt Markus das Paket auf GitHub auf „öffentlich“ (auf der Seite des Repos rechts unter „Packages“ das Paket öffnen, „Package settings“, „Change visibility“). Vorher kann der Server das Bild nicht holen.
 
 ## 5. Bei „Projekt einrichten“ anzupassen
@@ -197,11 +197,26 @@ Für die Fehlersuche: Die App startet auch dann nicht, wenn es auf der Systempla
 2. In ZimaOS nachsehen, ob sie erscheint.
 3. Danach die App in ZimaOS starten.
 
-Soll eine Platte dauerhaft weg, muss sie aus zwei Stellen heraus: aus der Startbeschreibung der App (`docker-compose.zimaos.yml`, Abschnitt `volumes`) und aus der Einstellung `PLATTEN` in der Einstellungsdatei auf dem Server. Claude hilft dabei.
+Kommt eine Platte dauerhaft dazu oder weg, erzeugt Claude Startbeschreibung und Einstellungen neu (Abschnitt 13). Zur Erklärung: Soll eine Platte dauerhaft weg, muss sie aus zwei Stellen heraus: aus der Startbeschreibung der App (`docker-compose.zimaos.yml`, Abschnitt `volumes`) und aus der Einstellung `PLATTEN` in der Einstellungsdatei auf dem Server. Claude hilft dabei.
 
 Wird eine Platte im laufenden Betrieb abgezogen und wieder angesteckt, sieht die App sie erst nach einem Neustart der App. Danach „Jetzt neu einlesen“ drücken.
 
-## 13. Messwerte der Platten (Temperatur, Lebensdauer)
+## 13. Startbeschreibung mit den echten Platten erzeugen
+
+Das Repo ist öffentlich, deshalb stehen in `docker-compose.zimaos.yml` nur Platzhalter (`/media/Platte1`) zwischen den Marken `# >>> Platten` und `# <<< Platten`. Markus trägt nichts ein: Claude erzeugt die fertige Datei auf dem Mac und legt sie **außerhalb des Repos** ab.
+
+```bash
+ssh heimserver cat /proc/self/mountinfo |
+  sh scripts/server/startbeschreibung.sh > <Ablage außerhalb des Repos>/speicher-zimaos.yml
+```
+
+- Als Platte zählt jede Einhängung direkt unter `/media`, außer der EFI-Startpartition und Netzlaufwerken. Die gefundenen Namen meldet das Skript; vor dem Weitergeben mit ZimaOS vergleichen (ein eingesteckter Stick zählt auch).
+- Meldet das Skript eine „WARNUNG“, ist in einer Platte zusätzlich etwas eingehängt, das im Container beschreibbar wäre: erst klären, dann installieren.
+- Vorher die aktuelle Version in der Zeile `image:` eintragen.
+- Neue oder entfernte Platte: zusätzlich die Zeilen für die `.env` erzeugen (`… | sh scripts/server/startbeschreibung.sh --einstellungen <server-adresse>`) und die drei Zeilen dort ersetzen. Die Freigabe einer Platte muss dafür so heißen wie die Platte.
+- Das Programm sucht die Platten bewusst nicht selbst: Dafür müsste der ganze Ordner `/media` in den Container, und die Platten darin wären bei ZimaOS nicht mehr schreibgeschützt (Abschnitt 9).
+
+## 14. Messwerte der Platten (Temperatur, Lebensdauer)
 
 Die App darf die Platten nicht selbst fragen; dazu bräuchte sie Zugriff auf die Geräte. Stattdessen läuft auf dem Server ein kleines Skript als Administrator (Entscheidung von Markus am 23.12.2026):
 
@@ -226,4 +241,3 @@ Die Dateien werden zuerst in einen Ordner kopiert, den nur der Administrator än
 Braucht eine Platte eine andere Angabe als `sat`, wird das Skript dafür angepasst; es probiert keine herstellereigenen Befehle auf Verdacht aus.
 
 Die Einstellung `VITALWERTE_ORDNER` (Standard `/vitalwerte`) muss normalerweise nicht gesetzt werden.
-

@@ -12,6 +12,10 @@ Hier steht pro Version, was neu ist, was behoben wurde und was sich geändert ha
 - „Im Finder öffnen“: Jeder Ordner lässt sich aus der Liste oder über die Ringgrafik direkt im Finder auf dem Mac öffnen (bei Dateien der Ordner, in dem sie liegen). „Pfad kopieren“ legt als Ausweg den Pfad auf dem Server in die Zwischenablage. Voraussetzung sind die Einstellungen `FREIGABEN` und `SERVERPFADE`.
 - Auch gesperrte Ordner werden jetzt mitgezählt. Das Programm darf sie nur lesen, ändern kann es weiterhin nichts. Ihre Namen sieht jeder im Heimnetz, der die Seite öffnet. Dafür muss die App mit der neuen Startbeschreibung neu eingerichtet werden.
 
+### Geändert
+
+- Die Namen der eigenen Festplatten stehen nicht mehr in der öffentlichen Installationsdatei. Claude setzt sie beim Einrichten ein, du trägst nichts ein.
+
 ### Behoben
 
 - ZimaOS lehnte die Startbeschreibung für den echten Betrieb beim Installieren ab. Die korrigierte Datei schützt die Platten weiterhin vor Änderungen und zählt nichts doppelt. Das Programm selbst ist unverändert.
